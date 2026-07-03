@@ -6,7 +6,10 @@ from core.config import settings
 from fastapi import HTTPException, status
 from datetime import datetime, timedelta
 import secrets
+import logging
 from utils.email import enviar_email_reset_senha
+
+logger = logging.getLogger(__name__)
 
 
 def register_user(db: Session, user_data: UserCreate) -> User:
@@ -116,7 +119,21 @@ def create_password_reset_token(db: Session, email: str) -> PasswordResetToken:
     db.commit()
     db.refresh(reset)
 
-    enviar_email_reset_senha(destinatario=user.email, nome=user.name, token=token)
+    try:
+        ok = enviar_email_reset_senha(destinatario=user.email, nome=user.name, token=token)
+        if not ok:
+            logger.warning("Falha ao enviar e-mail de reset para %s (provedor retornou False)", email)
+            db.delete(reset)
+            db.commit()
+            raise HTTPException(status_code=500, detail="Erro ao enviar e-mail de redefinição. Verifique se o Google Script está configurado corretamente.")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Erro inesperado ao enviar e-mail de reset: %s", exc, exc_info=True)
+        db.delete(reset)
+        db.commit()
+        raise HTTPException(status_code=500, detail=f"Erro inesperado ao enviar e-mail: {exc}")
+
     return reset
 
 
