@@ -32,7 +32,8 @@ function ForgotPasswordPage() {
       setSent(true);
       toast.success("E-mail de redefinição enviado!");
     } catch (err: any) {
-      toast.error(typeof err === "string" ? err : "Erro ao enviar e-mail");
+      const msg = err?.response?.data?.detail || (typeof err === "string" ? err : "Erro ao enviar e-mail");
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

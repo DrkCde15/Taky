@@ -32,8 +32,7 @@ function ResetPasswordPage() {
       setDone(true);
       toast.success("Senha redefinida com sucesso!");
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.detail || typeof err === "string" ? err : "Erro ao redefinir senha";
+      const msg = err?.response?.data?.detail || (typeof err === "string" ? err : "Erro ao redefinir senha");
       toast.error(msg);
     } finally {
       setLoading(false);
