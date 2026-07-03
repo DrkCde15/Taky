@@ -83,6 +83,15 @@ function LoginPage() {
           </button>
         </Field>
 
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors"
+          >
+            Esqueci a senha
+          </Link>
+        </div>
+
         <button
           type="submit"
           disabled={loading}

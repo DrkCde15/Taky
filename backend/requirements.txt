@@ -5,4 +5,5 @@ python-multipart
 python-jose[cryptography]
 passlib
 python-dotenv
+requests
 psycopg2-binary

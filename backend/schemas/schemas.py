@@ -194,6 +194,28 @@ class InviteResponse(BaseModel):
     expires_at: datetime
     invite_url: str
 
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v):
+        if len(v) < 8:
+            raise ValueError("A senha deve ter pelo menos 8 caracteres")
+        if not re.search(r"[A-Z]", v):
+            raise ValueError("A senha deve conter uma letra maiúscula")
+        if not re.search(r"[a-z]", v):
+            raise ValueError("A senha deve conter uma letra minúscula")
+        if not re.search(r"\d", v):
+            raise ValueError("A senha deve conter um número")
+        if not re.search(r"[!@#$%^&*(),.?\":{}|<>_\-+]", v):
+            raise ValueError("A senha deve conter um caractere especial")
+        return v
+
 class NotificationResponse(BaseModel):
     id: int
     user_id: int

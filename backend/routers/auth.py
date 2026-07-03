@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from core.database import get_db
 from core.security import get_current_user, get_current_admin
-from schemas.schemas import UserCreate, User, Token, RefreshRequest, InviteResponse, UserUpdate
+from schemas.schemas import UserCreate, User, Token, RefreshRequest, InviteResponse, UserUpdate, ForgotPasswordRequest, ResetPasswordRequest
 from services import auth_service
 from models.models import User as UserModel
 
@@ -58,3 +58,20 @@ def create_invite(
 def validate_invite(token: str, db: Session = Depends(get_db)):
     auth_service.validate_invite_token(db, token)
     return {"valid": True}
+
+
+@router.post("/forgot-password")
+def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    try:
+        auth_service.create_password_reset_token(db, req.email)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            return {"message": "Se o e-mail estiver cadastrado, voce recebera um link de redefinicao"}
+        raise
+    return {"message": "Se o e-mail estiver cadastrado, voce recebera um link de redefinicao"}
+
+
+@router.post("/reset-password")
+def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
+    auth_service.reset_password(db, req.token, req.password)
+    return {"message": "Senha redefinida com sucesso"}

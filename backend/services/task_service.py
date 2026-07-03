@@ -84,8 +84,9 @@ def update_task(db: Session, task_id: int, task_update: TaskCreate, current_user
         elif changes:
             status_msg = changes[0] if any("Status" in c for c in changes) else None
             if status_msg:
+                notif_type = "status_changed_done" if task_update.status == "done" else "status_changed"
                 create_notification(
-                    db, db_task.user_id, current_user.id, "status_changed",
+                    db, db_task.user_id, current_user.id, notif_type,
                     f"{current_user.name} {status_msg.lower()} em '{db_task.title}'",
                     db_task.id,
                 )
@@ -120,6 +121,7 @@ def add_comment(db: Session, task_id: int, user_id: int, content: str) -> Commen
             db, task.user_id, user_id, "new_comment",
             f"{current_user.name} comentou em '{task.title}'",
             task_id,
+            send_email=False,
         )
         db.commit()
 

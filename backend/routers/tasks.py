@@ -6,7 +6,7 @@ import os
 from core.database import get_db
 from core.security import get_current_user
 from schemas.schemas import TaskCreate, Task, Comment, CommentBase
-from services import task_service
+from services import task_service, notification_service
 from models.models import User, TaskFile
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -97,3 +97,9 @@ def add_time_log(task_id: int, timelog: TimeLogCreate, db: Session = Depends(get
 @router.get("/{task_id}/timelogs", response_model=List[TimeLogResponse])
 def get_time_logs(task_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return task_service.get_time_logs(db, task_id)
+
+
+@router.post("/check-due-dates")
+def check_due_dates(db: Session = Depends(get_db)):
+    results = notification_service.check_due_date_reminders(db)
+    return {"message": "Prazos verificados", "notifications_sent": results}

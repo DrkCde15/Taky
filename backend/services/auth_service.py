@@ -1,11 +1,12 @@
 from sqlalchemy.orm import Session
-from models.models import User, InviteToken
+from models.models import User, InviteToken, PasswordResetToken
 from schemas.schemas import UserCreate, UserUpdate
 from core.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
 from core.config import settings
 from fastapi import HTTPException, status
 from datetime import datetime, timedelta
 import secrets
+from utils.email import enviar_email_reset_senha
 
 
 def register_user(db: Session, user_data: UserCreate) -> User:
@@ -97,6 +98,51 @@ def use_invite_token(db: Session, token: str) -> None:
     invite = validate_invite_token(db, token)
     invite.used = 1
     db.commit()
+
+def create_password_reset_token(db: Session, email: str) -> PasswordResetToken:
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario nao encontrado")
+
+    token = secrets.token_urlsafe(48)
+    expires_at = datetime.utcnow() + timedelta(hours=1)
+
+    reset = PasswordResetToken(
+        user_id=user.id,
+        token=token,
+        expires_at=expires_at,
+    )
+    db.add(reset)
+    db.commit()
+    db.refresh(reset)
+
+    enviar_email_reset_senha(destinatario=user.email, nome=user.name, token=token)
+    return reset
+
+
+def verify_reset_token(db: Session, token: str) -> PasswordResetToken:
+    reset = db.query(PasswordResetToken).filter(PasswordResetToken.token == token).first()
+    if not reset:
+        raise HTTPException(status_code=404, detail="Token de redefinicao invalido")
+    if reset.used:
+        raise HTTPException(status_code=400, detail="Token de redefinicao ja utilizado")
+    if reset.expires_at < datetime.utcnow():
+        raise HTTPException(status_code=400, detail="Token de redefinicao expirado")
+    return reset
+
+
+def reset_password(db: Session, token: str, new_password: str) -> User:
+    reset = verify_reset_token(db, token)
+    user = db.query(User).filter(User.id == reset.user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario nao encontrado")
+
+    user.password = hash_password(new_password)
+    reset.used = 1
+    db.commit()
+    db.refresh(user)
+    return user
+
 
 def update_user(db: Session, user_id: int, update_data: UserUpdate) -> User:
     user = db.query(User).filter(User.id == user_id).first()
