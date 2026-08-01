@@ -24,7 +24,7 @@ interface AuthState {
   setUser: (user: AuthUser | null) => void;
   setToken: (token: string | null) => void;
   login: (email: string, password: string) => Promise<any>;
-  register: (data: { name: string; email: string; password: string; role?: string }) => Promise<any>;
+  register: (data: { name: string; email: string; password: string }) => Promise<any>;
   updateProfile: (data: { name?: string; email?: string; avatar?: string }) => Promise<any>;
   logout: () => void;
 }

@@ -48,6 +48,12 @@ def decode_token(token: str) -> dict:
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     payload = decode_token(token)
+    if payload.get("type") != "access":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token de acesso inválido",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     email: str = payload.get("sub")
     if email is None:
         raise HTTPException(

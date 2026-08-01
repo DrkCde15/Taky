@@ -13,4 +13,5 @@ jobs:
         run: |
           curl -s -X POST "${{ secrets.BACKEND_URL }}/tasks/check-due-dates" \
             -H "Content-Type: application/json" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
             -w "\nHTTP %{http_code}\n"

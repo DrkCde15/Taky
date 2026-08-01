@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, computed_field, field_validator
 from typing import List, Optional, ForwardRef
 from datetime import datetime
 import re
@@ -87,6 +87,13 @@ class Task(TaskBase):
     timelogs: List[TimeLogResponse] = []
     subtasks: List['Task'] = []
 
+    @computed_field
+    @property
+    def time_spent(self) -> float:
+        if not self.timelogs:
+            return 0.0
+        return round(sum(tl.time_spent for tl in self.timelogs), 2)
+
     class Config:
         from_attributes = True
 
@@ -96,7 +103,6 @@ class UserCreate(BaseModel):
     name: str
     email: str
     password: str
-    role: str = "member"
     avatar: str = ""
 
     @field_validator("password")

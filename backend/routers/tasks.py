@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends, UploadFile, File
+from fastapi import APIRouter, Depends, UploadFile, File, Header, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 import os
+import secrets
 from core.database import get_db
 from core.security import get_current_user
+from core.config import settings
 from schemas.schemas import TaskCreate, Task, Comment, CommentBase
 from services import task_service, notification_service
 from models.models import User, TaskFile
@@ -100,6 +102,12 @@ def get_time_logs(task_id: int, db: Session = Depends(get_db), current_user: Use
 
 
 @router.post("/check-due-dates")
-def check_due_dates(db: Session = Depends(get_db)):
+def check_due_dates(
+    db: Session = Depends(get_db),
+    x_cron_secret: Optional[str] = Header(default=None),
+):
+    expected = settings.CRON_SECRET
+    if not expected or not x_cron_secret or not secrets.compare_digest(x_cron_secret, expected):
+        raise HTTPException(status_code=403, detail="Segredo de cron inválido")
     results = notification_service.check_due_date_reminders(db)
     return {"message": "Prazos verificados", "notifications_sent": results}

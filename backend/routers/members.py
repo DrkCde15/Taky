@@ -11,7 +11,10 @@ router = APIRouter(prefix="/members", tags=["members"])
 
 
 @router.get("", response_model=List[User])
-def get_members(db: Session = Depends(get_db)):
+def get_members(
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_user),
+):
     return member_service.get_all_members(db)
 
 

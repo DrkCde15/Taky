@@ -69,13 +69,14 @@ function DashboardPage() {
     if (activeProjectId) {
       const c = new AbortController();
       fetchTasks(activeProjectId, c.signal);
+      const refresh = () => fetchTasks(activeProjectId);
       wsClient.connect(activeProjectId);
-      wsClient.on("TASK_CREATED", () => fetchTasks(activeProjectId));
-      wsClient.on("TASK_UPDATED", () => fetchTasks(activeProjectId));
+      wsClient.on("TASK_CREATED", refresh);
+      wsClient.on("TASK_UPDATED", refresh);
       return () => {
         c.abort();
-        wsClient.off("TASK_CREATED", () => fetchTasks(activeProjectId));
-        wsClient.off("TASK_UPDATED", () => fetchTasks(activeProjectId));
+        wsClient.off("TASK_CREATED", refresh);
+        wsClient.off("TASK_UPDATED", refresh);
         wsClient.disconnect();
       };
     }

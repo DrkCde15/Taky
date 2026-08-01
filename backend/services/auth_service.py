@@ -22,8 +22,6 @@ def register_user(db: Session, user_data: UserCreate) -> User:
 
     if user_count == 0:
         role = "admin"
-    elif user_data.role == "admin":
-        role = "admin"
     else:
         role = "member"
 

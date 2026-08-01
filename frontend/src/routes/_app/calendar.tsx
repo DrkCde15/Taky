@@ -23,7 +23,7 @@ function CalendarPage() {
 
   useEffect(() => {
     const c = new AbortController();
-    fetchTasks(c.signal);
+    fetchTasks(undefined, c.signal);
     fetchMembers(c.signal);
     return () => c.abort();
   }, [fetchTasks, fetchMembers]);

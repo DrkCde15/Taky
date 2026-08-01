@@ -69,7 +69,7 @@ interface TaskState {
   setLoading: (l: boolean) => void;
   setError: (e: string | null) => void;
   clearError: () => void;
-  fetchTasks: (projectId: number, signal?: AbortSignal) => Promise<void>;
+  fetchTasks: (projectId?: number, signal?: AbortSignal) => Promise<void>;
   fetchMembers: (signal?: AbortSignal) => Promise<void>;
   deleteMember: (id: number) => Promise<void>;
   addComment: (taskId: string, content: string) => Promise<void>;
@@ -103,9 +103,14 @@ export const useTaskStore = create<TaskState>()((set, get) => ({
   clearError: () => set({ error: null }),
 
   fetchTasks: async (projectId, signal) => {
+    const pid = projectId ?? get().activeProjectId;
+    if (!pid) {
+      set({ tasks: [], loading: false });
+      return;
+    }
     set({ loading: true, error: null });
     try {
-      const resp = await api.get(`/tasks?project_id=${projectId}`, { signal });
+      const resp = await api.get(`/tasks?project_id=${pid}`, { signal });
       const mappedTasks: Task[] = resp.data.map((t: any) => ({
         id: t.id.toString(),
         title: t.title,

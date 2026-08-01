@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { useState } from "react";
-import { User, Mail, Lock, ArrowRight, Eye, EyeOff, Shield } from "lucide-react";
+import { User, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { AuthShell, Field } from "./login";
@@ -19,15 +19,10 @@ export const Route = createFileRoute("/register")({
   component: RegisterPage,
 });
 
-const roles = [
-  { value: "member", label: "Membro", icon: User, desc: "Acessa tarefas e projetos" },
-  { value: "admin", label: "Admin", icon: Shield, desc: "Gerencia equipe e permissões" },
-];
-
 function RegisterPage() {
   const navigate = useNavigate();
   const { register } = useAuthStore();
-  const [data, setData] = useState({ name: "", email: "", password: "", role: "member" });
+  const [data, setData] = useState({ name: "", email: "", password: "" });
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -82,10 +77,10 @@ function RegisterPage() {
           <input
             type={show ? "text" : "password"}
             required
-            minLength={6}
+            minLength={8}
             value={data.password}
             onChange={(e) => setData({ ...data, password: e.target.value })}
-            placeholder="Mínimo 6 caracteres"
+            placeholder="Mínimo 8 caracteres, com maiúscula, número e símbolo"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
           />
           <button
@@ -96,34 +91,6 @@ function RegisterPage() {
             {show ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </Field>
-
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Perfil
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {roles.map((role) => {
-              const Icon = role.icon;
-              const selected = data.role === role.value;
-              return (
-                <button
-                  key={role.value}
-                  type="button"
-                  onClick={() => setData({ ...data, role: role.value })}
-                  className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 text-sm transition-all ${
-                    selected
-                      ? "border-primary bg-primary/10 text-primary shadow-[var(--glow-primary)]"
-                      : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                  }`}
-                >
-                  <Icon size={22} />
-                  <span className="font-bold">{role.label}</span>
-                  <span className="text-[11px] leading-tight opacity-70">{role.desc}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         <button
           type="submit"
