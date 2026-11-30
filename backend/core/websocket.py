@@ -8,6 +8,9 @@ class ConnectionManager:
 
     async def connect(self, websocket: WebSocket, project_id: int):
         await websocket.accept()
+        self.register(websocket, project_id)
+
+    def register(self, websocket: WebSocket, project_id: int):
         if project_id not in self.active_connections:
             self.active_connections[project_id] = []
         self.active_connections[project_id].append(websocket)

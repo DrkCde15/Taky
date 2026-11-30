@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Users, Plus, Trash2, Mail, Crown, Pencil } from "lucide-react";
+import { Users, Plus, Trash2, Mail, Crown, Pencil, Link2, Copy } from "lucide-react";
 import { toast } from "sonner";
+import api from "@/utils/api";
+import { getApiErrorMessage } from "@/lib/api-errors";
 import Navbar from "@/components/Navbar";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useTaskStore } from "@/stores/useTaskStore";
@@ -28,6 +30,8 @@ function TeamsPage() {
   const [toDelete, setToDelete] = useState<number | null>(null);
   const [editingTeam, setEditingTeam] = useState<{ id: number; name: string } | null>(null);
   const [confirmDeleteTeam, setConfirmDeleteTeam] = useState<number | null>(null);
+  const [invite, setInvite] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [creatingInvite, setCreatingInvite] = useState(false);
 
   useEffect(() => {
     const c = new AbortController();
@@ -49,6 +53,29 @@ function TeamsPage() {
       toast.error(e?.message ?? "Falha ao criar equipe");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleCreateInvite = async () => {
+    setCreatingInvite(true);
+    try {
+      const response = await api.post<{ invite_url: string; expires_at: string }>("/auth/invite");
+      setInvite({ url: response.data.invite_url, expiresAt: response.data.expires_at });
+      toast.success("Link de convite criado!");
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, "Falha ao criar link de convite"));
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!invite) return;
+    try {
+      await navigator.clipboard.writeText(invite.url);
+      toast.success("Link copiado!");
+    } catch {
+      toast.error("Não foi possível copiar. Selecione e copie o link exibido.");
     }
   };
 
@@ -90,7 +117,49 @@ function TeamsPage() {
               Equipes & Pessoas
             </h1>
           </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleCreateInvite}
+              disabled={creatingInvite}
+              className="inline-flex items-center gap-2 rounded-lg bg-[image:var(--gradient-primary)] px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-[var(--glow-primary)] disabled:opacity-50"
+            >
+              <Link2 size={16} />
+              {creatingInvite ? "Criando link..." : "Criar link de convite"}
+            </button>
+          )}
         </div>
+
+        {invite && (
+          <section className="glass mb-6 rounded-2xl p-5" aria-labelledby="invite-link-title">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="invite-link-title" className="text-sm font-bold">
+                  Link de convite
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Válido até {new Date(invite.expiresAt).toLocaleString("pt-BR")} e utilizável uma
+                  vez.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyInvite}
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm font-semibold hover:bg-surface-3"
+              >
+                <Copy size={14} />
+                Copiar link
+              </button>
+            </div>
+            <input
+              aria-label="Link de convite"
+              readOnly
+              value={invite.url}
+              onFocus={(event) => event.currentTarget.select()}
+              className="mt-3 w-full rounded-lg border border-border bg-surface-1 px-3 py-2 text-sm"
+            />
+          </section>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
           {/* Teams */}

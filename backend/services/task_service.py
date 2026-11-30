@@ -4,6 +4,7 @@ from schemas.schemas import TaskCreate
 from fastapi import HTTPException, status
 from core.config import settings
 from services.notification_service import create_notification
+from services.authz import require_project, require_task
 import os
 import shutil
 from utils.validators import sanitize_filename
@@ -18,12 +19,9 @@ STATUS_LABELS = {
 
 
 def get_all_tasks(db: Session, project_id: int, current_user: User) -> list[Task]:
+    require_project(db, current_user, project_id)
     query = db.query(Task).filter(Task.project_id == project_id)
-    if current_user.role == "admin":
-        query = query.filter(
-            (Task.creator_id == current_user.id) | (Task.creator_id.is_(None))
-        )
-    else:
+    if current_user.role != "admin":
         query = query.filter(
             (Task.user_id == current_user.id) | (Task.creator_id == current_user.id)
         )
@@ -31,6 +29,7 @@ def get_all_tasks(db: Session, project_id: int, current_user: User) -> list[Task
 
 
 def create_task(db: Session, task_data: TaskCreate, current_user: User) -> Task:
+    require_project(db, current_user, task_data.project_id)
     db_task = Task(**task_data.model_dump(), creator_id=current_user.id)
     db.add(db_task)
     db.commit()
@@ -51,9 +50,7 @@ def create_task(db: Session, task_data: TaskCreate, current_user: User) -> Task:
 
 
 def update_task(db: Session, task_id: int, task_update: TaskCreate, current_user: User) -> Task:
-    db_task = db.query(Task).filter(Task.id == task_id).first()
-    if not db_task:
-        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+    db_task = require_task(db, current_user, task_id)
 
     if db_task.creator_id and db_task.creator_id != current_user.id:
         raise HTTPException(status_code=403, detail="Apenas o criador da tarefa pode editá-la")
@@ -97,9 +94,7 @@ def update_task(db: Session, task_id: int, task_update: TaskCreate, current_user
 
 
 def delete_task(db: Session, task_id: int, current_user: User) -> None:
-    db_task = db.query(Task).filter(Task.id == task_id).first()
-    if not db_task:
-        raise HTTPException(status_code=404, detail="Tarefa não encontrada")
+    db_task = require_task(db, current_user, task_id)
 
     if db_task.creator_id and db_task.creator_id != current_user.id:
         raise HTTPException(status_code=403, detail="Apenas o criador da tarefa pode excluí-la")
@@ -108,14 +103,14 @@ def delete_task(db: Session, task_id: int, current_user: User) -> None:
     db.commit()
 
 
-def add_comment(db: Session, task_id: int, user_id: int, content: str) -> Comment:
+def add_comment(db: Session, task_id: int, current_user: User, content: str) -> Comment:
+    task = require_task(db, current_user, task_id)
+    user_id = current_user.id
     db_comment = Comment(task_id=task_id, user_id=user_id, content=content)
     db.add(db_comment)
     db.commit()
     db.refresh(db_comment)
 
-    task = db.query(Task).filter(Task.id == task_id).first()
-    current_user = db.query(User).filter(User.id == user_id).first()
     if task and task.user_id and task.user_id != user_id:
         create_notification(
             db, task.user_id, user_id, "new_comment",
@@ -129,6 +124,7 @@ def add_comment(db: Session, task_id: int, user_id: int, content: str) -> Commen
 
 
 def upload_task_file(db: Session, task_id: int, file, current_user: User) -> TaskFile:
+    require_task(db, current_user, task_id)
     if not os.path.exists(settings.UPLOAD_DIR):
         os.makedirs(settings.UPLOAD_DIR)
 
@@ -160,7 +156,9 @@ def upload_task_file(db: Session, task_id: int, file, current_user: User) -> Tas
     db.refresh(db_file)
     return db_file
 
-def add_time_log(db: Session, task_id: int, user_id: int, timelog_data) -> TimeLog:
+def add_time_log(db: Session, task_id: int, current_user: User, timelog_data) -> TimeLog:
+    require_task(db, current_user, task_id)
+    user_id = current_user.id
     db_timelog = TimeLog(
         task_id=task_id,
         user_id=user_id,
@@ -176,5 +174,6 @@ def add_time_log(db: Session, task_id: int, user_id: int, timelog_data) -> TimeL
     db.refresh(db_timelog)
     return db_timelog
 
-def get_time_logs(db: Session, task_id: int) -> list[TimeLog]:
+def get_time_logs(db: Session, task_id: int, current_user: User) -> list[TimeLog]:
+    require_task(db, current_user, task_id)
     return db.query(TimeLog).filter(TimeLog.task_id == task_id).all()

@@ -17,6 +17,11 @@ def register_user(db: Session, user_data: UserCreate) -> User:
     if existing:
         raise HTTPException(status_code=400, detail="E-mail já cadastrado")
 
+    invite = (
+        validate_invite_token(db, user_data.invite_token)
+        if user_data.invite_token
+        else None
+    )
     hashed_password = hash_password(user_data.password)
     user_count = db.query(User).count()
 
@@ -34,6 +39,8 @@ def register_user(db: Session, user_data: UserCreate) -> User:
         avatar=avatar,
     )
     db.add(db_user)
+    if invite:
+        invite.used = 1
     db.commit()
     db.refresh(db_user)
     return db_user
@@ -85,7 +92,12 @@ def create_invite_token(db: Session, user_id: int) -> InviteToken:
 
 
 def validate_invite_token(db: Session, token: str) -> InviteToken:
-    invite = db.query(InviteToken).filter(InviteToken.token == token).first()
+    invite = (
+        db.query(InviteToken)
+        .filter(InviteToken.token == token)
+        .with_for_update()
+        .first()
+    )
     if not invite:
         raise HTTPException(status_code=404, detail="Token de convite inválido")
     if invite.used:
@@ -178,4 +190,3 @@ def update_user(db: Session, user_id: int, update_data: UserUpdate) -> User:
     db.commit()
     db.refresh(user)
     return user
-

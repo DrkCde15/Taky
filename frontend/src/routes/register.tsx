@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { User, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { getApiErrorMessage } from "@/lib/api-errors";
 import { AuthShell, Field } from "./login";
+import api from "@/utils/api";
 
 export const Route = createFileRoute("/register")({
   beforeLoad: () => {
@@ -24,14 +25,39 @@ function RegisterPage() {
   const navigate = useNavigate();
   const { register } = useAuthStore();
   const [data, setData] = useState({ name: "", email: "", password: "" });
+  const [inviteToken, setInviteToken] = useState("");
+  const [inviteStatus, setInviteStatus] = useState<"checking" | "valid" | "invalid">("checking");
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token") ?? "";
+    setInviteToken(token);
+    if (!token) setInviteStatus("valid");
+  }, []);
+
+  useEffect(() => {
+    if (!inviteToken) return;
+    let cancelled = false;
+    api
+      .post("/auth/invite/validate", null, { params: { token: inviteToken } })
+      .then(() => {
+        if (!cancelled) setInviteStatus("valid");
+      })
+      .catch(() => {
+        if (!cancelled) setInviteStatus("invalid");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteToken]);
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inviteStatus !== "valid") return;
     setLoading(true);
     try {
-      await register(data);
+      await register({ ...data, ...(inviteToken ? { invite_token: inviteToken } : {}) });
       toast.success("Conta criada! Faça login para continuar.");
       navigate({ to: "/login" });
     } catch (err: unknown) {
@@ -55,6 +81,22 @@ function RegisterPage() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
+        {inviteToken && (
+          <p
+            role="status"
+            className={`rounded-lg px-3 py-2 text-sm ${
+              inviteStatus === "invalid"
+                ? "bg-destructive/10 text-destructive"
+                : "bg-primary/10 text-primary"
+            }`}
+          >
+            {inviteStatus === "checking"
+              ? "Validando convite..."
+              : inviteStatus === "invalid"
+                ? "Este convite é inválido, expirou ou já foi utilizado."
+                : "Convite válido. Crie sua conta para continuar."}
+          </p>
+        )}
         <Field icon={<User size={16} />} label="Nome">
           <input
             required
@@ -95,7 +137,7 @@ function RegisterPage() {
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || inviteStatus !== "valid"}
           className="group flex w-full items-center justify-center gap-2 rounded-xl bg-[image:var(--gradient-primary)] px-4 py-3 text-sm font-bold text-primary-foreground shadow-[var(--glow-primary)] transition-transform hover:scale-[1.01] active:scale-95 disabled:opacity-50"
         >
           {loading ? "Criando..." : "Criar conta"}

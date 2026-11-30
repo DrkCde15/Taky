@@ -25,6 +25,10 @@ export function setAuthToken(token: string | null) {
   tokenListener(token);
 }
 
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
 export function onAuthTokenChange(listener: (token: string | null) => void) {
   tokenListener = listener;
 }

@@ -34,6 +34,7 @@ Taky é um aplicativo de gerenciamento de tarefas com quadro Kanban drag-and-dro
 - Cadastro com seleção de perfil — Admin ou Membro
 - Primeiro usuário sempre é admin; apenas um admin por sistema
 - Membros sem equipe veem um modal de seleção ao entrar; admins criam a primeira equipe
+- Admins podem gerar links de convite de uso único, válidos por 7 dias, para o cadastro de novos usuários
 - Usuários podem pertencer a múltiplas equipes via tabela associativa `TeamMember`
 - Gerenciamento de membros com remoção e transferência de tarefas
 
@@ -246,7 +247,13 @@ COOKIE_SECURE=true
 
 > `RENDER` é definida pelo Render. Se `SECRET_KEY` ficar com o valor padrão, o serviço falha na inicialização de propósito.
 
-O `.github/workflows/deploy.yml` apenas aciona o deploy hook do Render a cada push em `main`. Não há landing pública nem espelho em GitHub Pages.
+### Proteções de autenticação
+
+Os endpoints de autenticação limitam tentativas por janela: `/auth/token` permite 10 por minuto por IP e conta, `/auth/refresh` 30 por minuto por IP, e `/auth/forgot-password` 5 por hora por IP e e-mail. Exceder o limite retorna `429` com `Retry-After`; os contadores ficam no banco da aplicação.
+
+O WebSocket `/ws/projects/{project_id}` exige um token de acesso no primeiro frame JSON (`{"token":"..."}`) e valida a participação do usuário na equipe do projeto. O token não deve ser enviado na URL.
+
+O workflow `.github/workflows/deploy.yml` aciona o deploy hook do Render a cada push em `main` e também pode ser iniciado manualmente em **Actions → Deploy to Render → Run workflow**. Configure o segredo `RENDER_DEPLOY_HOOK_URL` nas configurações do repositório em **Settings → Secrets and variables → Actions**. Não há landing pública nem espelho em GitHub Pages.
 
 ### Roteamento SPA
 

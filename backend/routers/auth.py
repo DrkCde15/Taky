@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from core.config import settings
@@ -8,6 +8,7 @@ from core.security import get_current_user, get_current_admin
 from schemas.schemas import UserCreate, User, Token, RefreshRequest, InviteResponse, UserUpdate, ForgotPasswordRequest, ResetPasswordRequest
 from services import auth_service
 from models.models import User as UserModel
+from services.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,10 +33,19 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/token", response_model=Token)
 async def login(
+    http_request: Request,
     response: Response,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
+    enforce_rate_limit(
+        db,
+        http_request,
+        action="login",
+        limit=10,
+        window_seconds=60,
+        identity=form_data.username,
+    )
     user = auth_service.authenticate_user(db, form_data.username, form_data.password)
     tokens = auth_service.create_user_tokens(user)
     _set_refresh_cookie(response, tokens["refresh_token"])
@@ -44,11 +54,19 @@ async def login(
 
 @router.post("/refresh", response_model=Token)
 def refresh_token(
+    http_request: Request,
     response: Response,
     request: Optional[RefreshRequest] = None,
     db: Session = Depends(get_db),
     refresh_cookie: Optional[str] = Cookie(default=None, alias="refresh_token"),
 ):
+    enforce_rate_limit(
+        db,
+        http_request,
+        action="refresh",
+        limit=30,
+        window_seconds=60,
+    )
     # Mantem compatibilidade com clientes que ainda enviam o token no body.
     token = (request.refresh_token if request else None) or refresh_cookie
     if not token:
@@ -88,7 +106,7 @@ def create_invite(
     return InviteResponse(
         token=invite.token,
         expires_at=invite.expires_at,
-        invite_url=f"{settings.FRONTEND_URL.rstrip('/')}/invite?token={invite.token}",
+        invite_url=f"{settings.FRONTEND_URL.rstrip('/')}/register?token={invite.token}",
     )
 
 
@@ -99,7 +117,19 @@ def validate_invite(token: str, db: Session = Depends(get_db)):
 
 
 @router.post("/forgot-password")
-def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    req: ForgotPasswordRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+):
+    enforce_rate_limit(
+        db,
+        http_request,
+        action="forgot-password",
+        limit=5,
+        window_seconds=60 * 60,
+        identity=req.email,
+    )
     try:
         auth_service.create_password_reset_token(db, req.email)
     except HTTPException as exc:

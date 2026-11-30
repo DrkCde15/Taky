@@ -9,6 +9,7 @@ from core.security import get_current_user
 from core.config import settings
 from schemas.schemas import TaskCreate, Task, Comment, CommentBase
 from services import task_service, notification_service
+from services.authz import require_task_file
 from models.models import User, TaskFile
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -49,7 +50,7 @@ def add_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return task_service.add_comment(db, task_id, current_user.id, comment.content)
+    return task_service.add_comment(db, task_id, current_user, comment.content)
 
 
 @router.post("/{task_id}/files")
@@ -68,10 +69,7 @@ def download_file(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    db_file = db.query(TaskFile).filter(TaskFile.id == file_id).first()
-    if not db_file:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="Arquivo não encontrado")
+    db_file = require_task_file(db, current_user, file_id)
 
     file_path = db_file.file_path.lstrip("/")
     if not os.path.exists(file_path):
@@ -98,11 +96,11 @@ from schemas.schemas import TimeLogCreate, TimeLogResponse
 
 @router.post("/{task_id}/timelogs", response_model=TimeLogResponse)
 def add_time_log(task_id: int, timelog: TimeLogCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    return task_service.add_time_log(db, task_id, current_user.id, timelog)
+    return task_service.add_time_log(db, task_id, current_user, timelog)
 
 @router.get("/{task_id}/timelogs", response_model=List[TimeLogResponse])
 def get_time_logs(task_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    return task_service.get_time_logs(db, task_id)
+    return task_service.get_time_logs(db, task_id, current_user)
 
 
 @router.post("/check-due-dates")

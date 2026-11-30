@@ -24,7 +24,12 @@ interface AuthState {
   setUser: (user: AuthUser | null) => void;
   setToken: (token: string | null) => void;
   login: (email: string, password: string) => Promise<unknown>;
-  register: (data: { name: string; email: string; password: string }) => Promise<unknown>;
+  register: (data: {
+    name: string;
+    email: string;
+    password: string;
+    invite_token?: string;
+  }) => Promise<unknown>;
   updateProfile: (data: { name?: string; email?: string; avatar?: string }) => Promise<unknown>;
   /** Renova o access token usando o cookie HttpOnly (ex.: apos recarregar a pagina). */
   bootstrap: () => Promise<boolean>;

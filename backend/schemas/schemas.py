@@ -104,6 +104,7 @@ class UserCreate(BaseModel):
     email: str
     password: str
     avatar: str = ""
+    invite_token: Optional[str] = None
 
     @field_validator("password")
     @classmethod

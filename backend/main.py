@@ -1,11 +1,14 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+import asyncio
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from core.config import settings
 from sqlalchemy import text
 from core.database import Base, engine, SessionLocal
 from routers import auth, tasks, members, teams, notifications, projects
-from core.security import get_current_user
+from core.security import decode_token, get_current_user
+from models.models import User as UserModel
+from services.authz import require_project
 from pathlib import Path
 import os
 
@@ -34,8 +37,39 @@ app.include_router(notifications.router)
 from core.websocket import manager
 
 @app.websocket("/ws/projects/{project_id}")
-async def websocket_endpoint(websocket: WebSocket, project_id: int):
-    await manager.connect(websocket, project_id)
+async def websocket_endpoint(
+    websocket: WebSocket,
+    project_id: int,
+):
+    await websocket.accept()
+    try:
+        auth_message = await asyncio.wait_for(websocket.receive_json(), timeout=5)
+        if not isinstance(auth_message, dict) or not isinstance(auth_message.get("token"), str):
+            raise HTTPException(status_code=401, detail="Token inválido")
+        payload = decode_token(auth_message["token"])
+        if payload.get("type") != "access":
+            raise HTTPException(status_code=401, detail="Token inválido")
+        subject = payload.get("sub")
+        if not isinstance(subject, str):
+            raise HTTPException(status_code=401, detail="Token inválido")
+        with SessionLocal() as db:
+            user = db.query(UserModel).filter(UserModel.email == subject).first()
+            if not user:
+                raise HTTPException(status_code=401, detail="Usuário não encontrado")
+            require_project(db, user, project_id)
+    except asyncio.TimeoutError:
+        await websocket.close(code=4408)
+        return
+    except WebSocketDisconnect:
+        return
+    except ValueError:
+        await websocket.close(code=4401)
+        return
+    except HTTPException as exc:
+        await websocket.close(code=4401 if exc.status_code == 401 else 4403)
+        return
+
+    manager.register(websocket, project_id)
     try:
         while True:
             await websocket.receive_text()

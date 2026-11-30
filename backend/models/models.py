@@ -176,3 +176,14 @@ class PasswordResetToken(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     user = relationship("User")
+
+
+class AuthRateLimit(Base):
+    __tablename__ = "auth_rate_limits"
+    key = Column(String(64), primary_key=True)
+    request_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(
+        DateTime,
+        default=lambda: datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
+        index=True,
+    )
