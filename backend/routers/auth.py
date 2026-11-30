@@ -1,4 +1,6 @@
 from typing import Optional
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -11,6 +13,20 @@ from models.models import User as UserModel
 from services.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _invite_frontend_url(request: Request) -> str:
+    configured_url = settings.FRONTEND_URL.rstrip("/")
+    configured_host = urlsplit(configured_url).hostname
+    request_host = request.url.hostname
+
+    if configured_url and not (
+        configured_host in _LOCAL_HOSTS and request_host not in _LOCAL_HOSTS
+    ):
+        return configured_url
+    return str(request.base_url).rstrip("/")
 
 
 def _set_refresh_cookie(response: Response, token: str) -> None:
@@ -98,15 +114,15 @@ def update_me(
 
 @router.post("/invite", response_model=InviteResponse)
 def create_invite(
+    request: Request,
     db: Session = Depends(get_db),
     current_user: UserModel = Depends(get_current_admin),
 ):
-    from core.config import settings
     invite = auth_service.create_invite_token(db, current_user.id)
     return InviteResponse(
         token=invite.token,
         expires_at=invite.expires_at,
-        invite_url=f"{settings.FRONTEND_URL.rstrip('/')}/register?token={invite.token}",
+        invite_url=f"{_invite_frontend_url(request)}/register?token={invite.token}",
     )
 
 

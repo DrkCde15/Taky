@@ -246,6 +246,7 @@ COOKIE_SECURE=true
 ```
 
 > `RENDER` é definida pelo Render. Se `SECRET_KEY` ficar com o valor padrão, o serviço falha na inicialização de propósito.
+> O link de convite usa `FRONTEND_URL`; se ela estiver no padrão local durante uma requisição de produção, usa a origem da própria requisição.
 
 ### Proteções de autenticação
 
