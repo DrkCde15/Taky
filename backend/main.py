@@ -2,7 +2,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from core.config import settings
-from core.database import Base, engine
+from sqlalchemy import text
+from core.database import Base, engine, SessionLocal
 from routers import auth, tasks, members, teams, notifications, projects
 from core.security import get_current_user
 from pathlib import Path
@@ -40,6 +41,17 @@ async def websocket_endpoint(websocket: WebSocket, project_id: int):
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket, project_id)
+
+@app.get("/health", tags=["health"])
+async def health():
+    """Health check usado pelo Render (verifica API e conexao com o banco)."""
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return {"status": "ok"}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "error"})
+
 
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 

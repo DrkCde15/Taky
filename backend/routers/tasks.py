@@ -71,13 +71,17 @@ def download_file(
     db_file = db.query(TaskFile).filter(TaskFile.id == file_id).first()
     if not db_file:
         from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado")
 
     file_path = db_file.file_path.lstrip("/")
     if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="File not found on disk")
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado no servidor")
 
-    return FileResponse(file_path, filename=db_file.filename)
+    return FileResponse(
+        file_path,
+        filename=db_file.filename,
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.delete("/{task_id}")

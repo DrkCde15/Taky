@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
+from core.config import settings
 from core.database import get_db
 from core.security import get_current_user, get_current_admin
 from schemas.schemas import UserCreate, User, Token, RefreshRequest, InviteResponse, UserUpdate, ForgotPasswordRequest, ResetPasswordRequest
@@ -10,20 +12,56 @@ from models.models import User as UserModel
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    """O refresh token fica em HttpOnly: JS nao consegue le-lo."""
+    response.set_cookie(
+        key="refresh_token",
+        value=token,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite=settings.COOKIE_SAMESITE,
+        path="/auth",
+    )
+
+
 @router.post("/register", response_model=User)
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
     return auth_service.register_user(db, user_data)
 
 
 @router.post("/token", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+async def login(
+    response: Response,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
     user = auth_service.authenticate_user(db, form_data.username, form_data.password)
-    return auth_service.create_user_tokens(user)
+    tokens = auth_service.create_user_tokens(user)
+    _set_refresh_cookie(response, tokens["refresh_token"])
+    return tokens
 
 
 @router.post("/refresh", response_model=Token)
-def refresh_token(request: RefreshRequest, db: Session = Depends(get_db)):
-    return auth_service.refresh_access_token(db, request.refresh_token)
+def refresh_token(
+    response: Response,
+    request: Optional[RefreshRequest] = None,
+    db: Session = Depends(get_db),
+    refresh_cookie: Optional[str] = Cookie(default=None, alias="refresh_token"),
+):
+    # Mantem compatibilidade com clientes que ainda enviam o token no body.
+    token = (request.refresh_token if request else None) or refresh_cookie
+    if not token:
+        raise HTTPException(status_code=401, detail="Sessão expirada. Faça login novamente.")
+    tokens = auth_service.refresh_access_token(db, token)
+    _set_refresh_cookie(response, tokens["refresh_token"])
+    return tokens
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie("refresh_token", path="/auth")
+    return {"message": "Sessão encerrada"}
 
 
 @router.get("/me", response_model=User)
@@ -50,7 +88,7 @@ def create_invite(
     return InviteResponse(
         token=invite.token,
         expires_at=invite.expires_at,
-        invite_url=f"http://localhost:5173/invite?token={invite.token}",
+        invite_url=f"{settings.FRONTEND_URL.rstrip('/')}/invite?token={invite.token}",
     )
 
 

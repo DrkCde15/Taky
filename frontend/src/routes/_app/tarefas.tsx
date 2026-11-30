@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -10,11 +10,12 @@ import {
 import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Column from "@/components/kanban/Column";
-import ModalEditTask from "@/components/kanban/ModalEditTask";
+// O editor markdown e pesado; so e baixado quando o modal abre.
+const ModalEditTask = lazy(() => import("@/components/kanban/ModalEditTask"));
 import { useTaskStore, type Task } from "@/stores/useTaskStore";
 import { wsClient } from "@/lib/websocket";
 
-export const Route = createFileRoute("/_app/")({
+export const Route = createFileRoute("/_app/tarefas")({
   component: DashboardPage,
 });
 
@@ -241,11 +242,13 @@ function DashboardPage() {
       </main>
 
       {activeTask && (
-        <ModalEditTask
-          task={activeTask}
-          members={members}
-          onClose={() => setActiveTask(null)}
-        />
+        <Suspense fallback={null}>
+          <ModalEditTask
+            task={activeTask}
+            members={members}
+            onClose={() => setActiveTask(null)}
+          />
+        </Suspense>
       )}
 
       {showCreate && (

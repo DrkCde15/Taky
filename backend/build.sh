@@ -13,7 +13,10 @@ nvm use 22
 
 echo "==> Build frontend..."
 cd ../frontend
-npm install --no-audit --no-fund
+# No Render, API e frontend vivem no mesmo dominio. Uma VITE_API_URL
+# herdada do ambiente (ex.: http://localhost:8000) quebraria o site publicado.
+unset VITE_API_URL
+npm ci --no-audit --no-fund
 npm run build
 cd ../backend
 

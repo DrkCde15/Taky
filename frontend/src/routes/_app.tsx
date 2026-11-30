@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { Outlet, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -11,11 +11,12 @@ export const Route = createFileRoute("/_app")({
     try {
       const raw = window.localStorage.getItem("auth-storage");
       const auth = raw ? JSON.parse(raw) : null;
-      if (!auth?.state?.token) {
+      // O access token so e restaurado via cookie HttpOnly no bootstrap.
+      if (!auth?.state?.user) {
         throw redirect({ to: "/login" });
       }
     } catch (e) {
-      if ((e as any)?.isRedirect) throw e;
+      if ((e as { isRedirect?: boolean })?.isRedirect) throw e;
       throw redirect({ to: "/login" });
     }
   },
@@ -23,12 +24,31 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { token } = useAuthStore();
+  const { token, bootstrap } = useAuthStore();
   const { fetchNotifications, fetchUnreadCount } = useNotificationStore();
+  const navigate = useNavigate();
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setReady(true);
+    let cancelled = false;
+    (async () => {
+      if (!useAuthStore.getState().token) {
+        await bootstrap();
+      }
+      if (!cancelled) setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [bootstrap]);
+
+  useEffect(() => {
+    if (ready && !useAuthStore.getState().token) {
+      navigate({ to: "/login", replace: true });
+    }
+  }, [ready, navigate, token]);
+
+  useEffect(() => {
     if (token) {
       fetchNotifications();
       fetchUnreadCount();
@@ -46,4 +66,3 @@ function AppLayout() {
     </div>
   );
 }
-

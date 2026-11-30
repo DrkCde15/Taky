@@ -8,6 +8,8 @@ Taky é um aplicativo de gerenciamento de tarefas com quadro Kanban drag-and-dro
 
 **Stack:** FastAPI (Python) + React 19 (TanStack Start) + SQLite
 
+**Rotas:** `/` redireciona para `/login` (sem sessão) ou `/tarefas` (com sessão). Públicas: `/login`, `/register`, `/forgot-password`, `/reset-password`. Internas: `/tarefas`, `/calendar`, `/teams`, `/profile`, `/admin`.
+
 ---
 
 ## Funcionalidades
@@ -109,7 +111,8 @@ Taky é um aplicativo de gerenciamento de tarefas com quadro Kanban drag-and-dro
 |--------|------|-------------|-----------|
 | POST | `/auth/register` | — | Cadastrar usuário (role: admin/member). Primeiro user vira admin |
 | POST | `/auth/token` | — (form) | Login (username=email, password). Retorna JWT + refresh + user |
-| POST | `/auth/refresh` | — | Renovar access token usando refresh token |
+| POST | `/auth/refresh` | cookie HttpOnly | Renovar access token (aceita token no body por compatibilidade) |
+| POST | `/auth/logout` | cookie HttpOnly | Encerrar sessão e remover o cookie de refresh |
 | GET | `/auth/me` | `Bearer` | Perfil do usuário logado (com `team_memberships`) |
 | PUT | `/auth/me` | `Bearer` | Atualizar nome/email/avatar |
 | POST | `/auth/invite` | `Admin` | Criar token de convite (válido por 7 dias) |
@@ -191,10 +194,9 @@ python -m venv venv
 pip install -r requirements.txt
 
 # Configure o .env (copie de .env.example):
-# MYSQL_USER=root
-# MYSQL_PASSWORD=sua_senha
-# MYSQL_DATABASE=Taky_db
+# DATABASE_URL=sqlite:///./taky.db
 # SECRET_KEY=sua_chave_secreta
+# ALLOWED_ORIGINS=http://localhost:5173,http://localhost:8000
 
 uvicorn main:app --reload --port 8000
 ```
@@ -224,41 +226,41 @@ npm run preview
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
 | `VITE_BASE_PATH` | — | Base path para o roteador TanStack Router (ex: `/repo/`) |
-| `VITE_API_URL` | `http://localhost:8000` | URL do backend |
+| `VITE_API_URL` | — (mesma origem) | URL do backend. URLs com `localhost` são ignoradas em builds de produção |
 
-> O workflow usa `actions/configure-pages` para detectar automaticamente o `base_path` correto.
-> O `VITE_API_URL` não precisa ser alterado se o backend estiver rodando em `localhost:8000`.
+> No Render não é preciso definir nenhuma dessas variáveis: o build usa a mesma origem da API.
 
-### Rodar o site hospedado com backend local
+### Deploy em produção (Render)
 
-Para que o GitHub Pages funcione com o backend rodando na sua máquina:
+O deploy canônico é no **Render**: `backend/build.sh` instala o Node, gera `frontend/dist` e o FastAPI serve os arquivos estáticos junto com a API (catch-all em `main.py`). Assim, frontend e API compartilham a mesma origem e não é preciso configurar `VITE_API_URL`.
 
-1. **CORS** — Adicione a URL do GitHub Pages no `ALLOWED_ORIGINS` do backend (`backend/.env`):
-   ```dotenv
-   ALLOWED_ORIGINS=http://localhost:5173,https://seu-usuario.github.io
-   ```
-2. **WebSocket** — A URL do WebSocket é derivada automaticamente do `VITE_API_URL` (padrão `http://localhost:8000` → `ws://localhost:8000`). Nenhuma configuração extra necessária.
+Variáveis obrigatórias no serviço do Render:
 
-> Se o backend for para a nuvem no futuro, basta definir `VITE_API_URL=https://seudominio.com` no build.
+```dotenv
+DATABASE_URL=postgresql://...
+SECRET_KEY=chave_longa_e_aleatoria
+ALLOWED_ORIGINS=https://seu-servico.onrender.com
+FRONTEND_URL=https://seu-servico.onrender.com
+COOKIE_SECURE=true
+```
+
+> `RENDER` é definida pelo Render. Se `SECRET_KEY` ficar com o valor padrão, o serviço falha na inicialização de propósito.
+
+O `.github/workflows/deploy.yml` apenas aciona o deploy hook do Render a cada push em `main`. Não há landing pública nem espelho em GitHub Pages.
 
 ### Roteamento SPA
 
-O deploy usa **single-page application (SPA)** fallback:
+O FastAPI serve o SPA gerado em `frontend/dist` e tem um catch-all em `main.py`: qualquer caminho que não seja arquivo nem rota de API devolve `index.html` com status 200. Assim, links diretos como `/tarefas` ou `/calendar` funcionam.
 
 ```
 frontend/dist/
 ├── index.html            # App shell (entrada do SPA)
-├── 404.html              # Cópia do index.html — GitHub Pages serve para rotas desconhecidas
+├── 404.html              # Cópia gerada pelo postbuild (redundante no Render)
 ├── assets/               # JS/CSS compilados
 └── ...
 ```
 
-Quando o usuário acessa `https://seu-usuario.github.io/repo/tarefas` diretamente:
-1. GitHub Pages não encontra `tarefas/index.html` e serve `404.html`
-2. O JavaScript carrega e o TanStack Router lê a URL `/repo/tarefas`
-3. O roteador (com `basepath: /repo/`) extrai a rota `/tarefas` e renderiza a página correta
-
-> Para site de usuário (`seu-usuario.github.io`), o `basepath` vira `/` e o comportamento é o mesmo.
+A rota `/` redireciona no cliente para `/login` (sem sessão) ou `/tarefas` (com sessão).
 
 ---
 
@@ -272,7 +274,9 @@ Quando o usuário acessa `https://seu-usuario.github.io/repo/tarefas` diretament
 | `MYSQL_PASSWORD` | — | Senha MySQL |
 | `MYSQL_DATABASE` | `taky_db` | Nome do banco |
 | `SECRET_KEY` | `change_me_in_production` | Chave para assinar JWT |
-| `ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas no CORS (separadas por vírgula). Inclua a URL do GitHub Pages se for usar o site hospedado com backend local |
+| `ALLOWED_ORIGINS` | `http://localhost:5173` | Origens permitidas no CORS (separadas por vírgula) |
+| `FRONTEND_URL` | `http://localhost:5173` | Base para links de convite e e-mails |
+| `COOKIE_SECURE` | `false` | Envia o cookie de refresh apenas por HTTPS (use `true` em produção) |
 
 > A senha deve ter no mínimo 8 caracteres, com ao menos 1 maiúscula, 1 minúscula, 1 número e 1 caractere especial.
 

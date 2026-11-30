@@ -3,6 +3,7 @@ import { LogOut, LayoutGrid, Plus, Filter, Calendar, Users, BarChart3 } from "lu
 import { useAuthStore } from "@/stores/useAuthStore";
 import NotificationBell from "./NotificationBell";
 import type { Member } from "@/stores/useTaskStore";
+import { LOGO_URL } from "@/lib/brand";
 
 interface Props {
   onCreateTask?: () => void;
@@ -13,7 +14,7 @@ interface Props {
 }
 
 const NAV = [
-  { to: "/", label: "Quadro", icon: LayoutGrid },
+  { to: "/tarefas", label: "Quadro", icon: LayoutGrid },
   { to: "/calendar", label: "Calendário", icon: Calendar },
   { to: "/teams", label: "Equipes", icon: Users },
 ] as const;
@@ -29,8 +30,8 @@ export default function Navbar({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate({ to: "/login" });
   };
 
@@ -43,8 +44,8 @@ export default function Navbar({
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/70 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex shrink-0 items-center gap-2">
-          <img src="/logo.png" alt="Taky" className="h-9 w-9 rounded-xl object-cover" />
+        <Link to="/tarefas" className="flex shrink-0 items-center gap-2">
+          <img src={LOGO_URL} alt="Taky" className="h-11 w-11 shrink-0 object-contain" />
           <span className="hidden text-lg font-bold tracking-tight sm:inline">Taky</span>
         </Link>
 

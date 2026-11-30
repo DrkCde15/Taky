@@ -3,6 +3,7 @@ import { useState } from "react";
 import { User, Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { getApiErrorMessage } from "@/lib/api-errors";
 import { AuthShell, Field } from "./login";
 
 export const Route = createFileRoute("/register")({
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/register")({
     try {
       const raw = window.localStorage.getItem("auth-storage");
       const auth = raw ? JSON.parse(raw) : null;
-      if (auth?.state?.token) throw redirect({ to: "/" });
+      if (auth?.state?.user) throw redirect({ to: "/tarefas" });
     } catch (e) {
       if ((e as any)?.isRedirect) throw e;
     }
@@ -33,8 +34,8 @@ function RegisterPage() {
       await register(data);
       toast.success("Conta criada! Faça login para continuar.");
       navigate({ to: "/login" });
-    } catch (err: any) {
-      toast.error(typeof err === "string" ? err : "Falha no cadastro");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Não foi possível criar sua conta. Tente novamente."));
     } finally {
       setLoading(false);
     }

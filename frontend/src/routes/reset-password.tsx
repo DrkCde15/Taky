@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Lock, Eye, EyeOff, CheckCircle, ArrowLeft, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/utils/api";
+import { getApiErrorMessage } from "@/lib/api-errors";
 import { AuthShell, Field } from "./login";
 
 export const Route = createFileRoute("/reset-password")({
@@ -31,9 +32,8 @@ function ResetPasswordPage() {
       await api.post("/auth/reset-password", { token, password });
       setDone(true);
       toast.success("Senha redefinida com sucesso!");
-    } catch (err: any) {
-      const msg = err?.response?.data?.detail || (typeof err === "string" ? err : "Erro ao redefinir senha");
-      toast.error(msg);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Não foi possível redefinir sua senha. Tente novamente."));
     } finally {
       setLoading(false);
     }

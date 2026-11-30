@@ -49,7 +49,7 @@ export default function NotificationBell() {
 
   const handleClick = async (n: { id: number; read: number; task_id?: number }) => {
     if (!n.read) await markAsRead(n.id);
-    if (n.task_id) navigate({ to: "/" });
+    if (n.task_id) navigate({ to: "/tarefas" });
     setOpen(false);
   };
 

@@ -11,5 +11,8 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), tsconfigPaths()],
-  base: process.env.VITE_BASE_PATH || '/',
+  // BASE_URL substituido no HTML precisa terminar com "/" (ex.: /Taky/).
+  base: process.env.VITE_BASE_PATH
+    ? process.env.VITE_BASE_PATH.replace(/\/?$/, '/')
+    : '/',
 });

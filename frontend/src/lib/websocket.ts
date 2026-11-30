@@ -1,6 +1,13 @@
 import { baseURL } from "../utils/api";
 
-const wsBase = baseURL.replace(/^http/, "ws");
+function getWsBase(): string {
+  if (baseURL) return baseURL.replace(/^http/, "ws").replace(/\/$/, "");
+  if (typeof window === "undefined") return "";
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}`;
+}
+
+const wsBase = getWsBase();
 
 class WebSocketClient {
   private ws: WebSocket | null = null;

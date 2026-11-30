@@ -1,8 +1,10 @@
 import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { useState } from "react";
-import { LayoutGrid, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { getApiErrorMessage } from "@/lib/api-errors";
+import { LOGO_URL } from "@/lib/brand";
 
 export const Route = createFileRoute("/login")({
   beforeLoad: () => {
@@ -10,7 +12,7 @@ export const Route = createFileRoute("/login")({
     try {
       const raw = window.localStorage.getItem("auth-storage");
       const auth = raw ? JSON.parse(raw) : null;
-      if (auth?.state?.token) throw redirect({ to: "/" });
+      if (auth?.state?.user) throw redirect({ to: "/tarefas" });
     } catch (e) {
       if ((e as any)?.isRedirect) throw e;
     }
@@ -32,9 +34,9 @@ function LoginPage() {
     try {
       await login(email, password);
       toast.success("Bem-vindo de volta!");
-      navigate({ to: "/" });
-    } catch (err: any) {
-      toast.error(typeof err === "string" ? err : "Falha ao entrar");
+      navigate({ to: "/tarefas" });
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Não foi possível entrar. Tente novamente.", "login"));
     } finally {
       setLoading(false);
     }
@@ -45,12 +47,14 @@ function LoginPage() {
       title="Acesse sua conta"
       subtitle="Continue de onde parou."
       footer={
-        <p>
-          Não tem conta?{" "}
-          <Link to="/register" className="font-semibold text-primary hover:underline">
-            Cadastre-se
-          </Link>
-        </p>
+        <div className="space-y-2">
+          <p>
+            Não tem conta?{" "}
+            <Link to="/register" className="font-semibold text-primary hover:underline">
+              Cadastre-se
+            </Link>
+          </p>
+        </div>
       }
     >
       <form onSubmit={onSubmit} className="space-y-4">
@@ -122,9 +126,7 @@ export function AuthShell({
         <div className="absolute inset-0 -z-10 bg-[image:var(--gradient-primary)] opacity-90" />
         <div className="absolute inset-0 -z-10 opacity-30 [background-image:radial-gradient(circle_at_25%_25%,white_2px,transparent_2px)] [background-size:24px_24px]" />
         <div className="flex items-center gap-3 text-primary-foreground">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/15 backdrop-blur">
-            <LayoutGrid size={20} strokeWidth={2.5} />
-          </div>
+          <img src={LOGO_URL} alt="Taky" className="h-16 w-16 shrink-0 object-contain" />
           <span className="text-xl font-black tracking-tight">Taky</span>
         </div>
         <div className="text-primary-foreground">
@@ -142,9 +144,7 @@ export function AuthShell({
       <div className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-2 lg:hidden">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-[image:var(--gradient-primary)] text-primary-foreground shadow-[var(--glow-primary)]">
-              <LayoutGrid size={18} strokeWidth={2.5} />
-            </div>
+            <img src={LOGO_URL} alt="Taky" className="h-12 w-12 shrink-0 object-contain" />
             <span className="text-lg font-bold tracking-tight">Taky</span>
           </div>
           <h1 className="text-3xl font-black tracking-tight">{title}</h1>

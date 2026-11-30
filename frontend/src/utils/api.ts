@@ -1,25 +1,37 @@
 import axios from "axios";
 
-export const baseURL = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+const configuredUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 
-export const api = axios.create({ baseURL });
+// Um build de producao nunca deve herdar uma URL de localhost: a API e o
+// frontend sao servidos juntos no Render (mesma origem).
+const isLocalUrl = configuredUrl && /localhost|127\.0\.0\.1/.test(configuredUrl);
+const isLocalHost =
+  typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
 
-function getAuthState() {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem("auth-storage");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed?.state ?? null;
-  } catch {
-    return null;
-  }
+export const baseURL =
+  configuredUrl && (!isLocalUrl || isLocalHost) ? configuredUrl.replace(/\/+$/, "") : "";
+
+export const api = axios.create({ baseURL, withCredentials: true });
+
+const loginHref = `${import.meta.env.BASE_URL || "/"}login`.replace(/\/{2,}/g, "/");
+
+// O access token vive apenas em memoria. O refresh token fica num cookie
+// HttpOnly gerenciado pelo navegador (o JS nunca o ve).
+let authToken: string | null = null;
+let tokenListener: (token: string | null) => void = () => {};
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  tokenListener(token);
+}
+
+export function onAuthTokenChange(listener: (token: string | null) => void) {
+  tokenListener = listener;
 }
 
 api.interceptors.request.use((config) => {
-  const state = getAuthState();
-  if (state?.token) {
-    config.headers.Authorization = `Bearer ${state.token}`;
+  if (authToken) {
+    config.headers.Authorization = `Bearer ${authToken}`;
   }
   return config;
 });
@@ -31,17 +43,15 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status !== 401 || originalRequest._retry) {
+    if (error.response?.status !== 401 || originalRequest?._retry) {
       return Promise.reject(error);
     }
+
     if (originalRequest.url === "/auth/refresh") {
-      const state = getAuthState();
-      if (state) {
-        state.token = null;
-        state.refreshToken = null;
-        window.localStorage.setItem("auth-storage", JSON.stringify({ state, version: 0 }));
-      }
-      window.location.href = "/login";
+      isRefreshing = false;
+      pendingRequests = [];
+      setAuthToken(null);
+      window.location.href = loginHref;
       return Promise.reject(error);
     }
 
@@ -57,42 +67,23 @@ api.interceptors.response.use(
     originalRequest._retry = true;
     isRefreshing = true;
 
-    const state = getAuthState();
-
-    if (!state?.refreshToken) {
-      isRefreshing = false;
-      state.token = null;
-      window.localStorage.setItem("auth-storage", JSON.stringify({ state, version: 0 }));
-      window.location.href = "/login";
-      return Promise.reject(error);
-    }
-
     try {
-      const resp = await axios.post(`${baseURL}/auth/refresh`, {
-        refresh_token: state.refreshToken,
-      });
-
-      const newToken = resp.data.access_token;
-      state.token = newToken;
-      state.refreshToken = resp.data.refresh_token;
-      window.localStorage.setItem("auth-storage", JSON.stringify({ state, version: 0 }));
-
+      const resp = await api.post("/auth/refresh");
+      const newToken = resp.data.access_token as string;
+      setAuthToken(newToken);
       isRefreshing = false;
       pendingRequests.forEach((cb) => cb(newToken));
       pendingRequests = [];
-
       originalRequest.headers.Authorization = `Bearer ${newToken}`;
       return api(originalRequest);
     } catch {
       isRefreshing = false;
       pendingRequests = [];
-      state.token = null;
-      state.refreshToken = null;
-      window.localStorage.setItem("auth-storage", JSON.stringify({ state, version: 0 }));
-      window.location.href = "/login";
+      setAuthToken(null);
+      window.location.href = loginHref;
       return Promise.reject(error);
     }
-  }
+  },
 );
 
 export default api;

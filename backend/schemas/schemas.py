@@ -160,7 +160,9 @@ class Token(BaseModel):
     user: User
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    # Opcional: o cliente web usa o cookie HttpOnly.
+
+    refresh_token: Optional[str] = None
 
 class TeamBase(BaseModel):
     name: str

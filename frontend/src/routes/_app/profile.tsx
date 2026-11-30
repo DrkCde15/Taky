@@ -5,6 +5,7 @@ import { User as UserIcon, Mail, Link as LinkIcon, Shield, Users } from "lucide-
 import Navbar from "@/components/Navbar";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useTaskStore } from "@/stores/useTaskStore";
+import { getApiErrorMessage } from "@/lib/api-errors";
 
 export const Route = createFileRoute("/_app/profile")({
   component: ProfilePage,
@@ -25,8 +26,8 @@ function ProfilePage() {
     try {
       await updateProfile({ name, email, avatar });
       toast.success("Perfil atualizado com sucesso!");
-    } catch (err: any) {
-      toast.error(err.toString());
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Não foi possível atualizar seu perfil."));
     } finally {
       setLoading(false);
     }

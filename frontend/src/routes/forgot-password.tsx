@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Mail, ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/utils/api";
+import { getApiErrorMessage } from "@/lib/api-errors";
 import { AuthShell, Field } from "./login";
 
 export const Route = createFileRoute("/forgot-password")({
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/forgot-password")({
     try {
       const raw = window.localStorage.getItem("auth-storage");
       const auth = raw ? JSON.parse(raw) : null;
-      if (auth?.state?.token) throw redirect({ to: "/" });
+      if (auth?.state?.user) throw redirect({ to: "/tarefas" });
     } catch (e) {
       if ((e as any)?.isRedirect) throw e;
     }
@@ -31,9 +32,8 @@ function ForgotPasswordPage() {
       await api.post("/auth/forgot-password", { email });
       setSent(true);
       toast.success("E-mail de redefinição enviado!");
-    } catch (err: any) {
-      const msg = err?.response?.data?.detail || (typeof err === "string" ? err : "Erro ao enviar e-mail");
-      toast.error(msg);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Não foi possível enviar o e-mail. Tente novamente."));
     } finally {
       setLoading(false);
     }

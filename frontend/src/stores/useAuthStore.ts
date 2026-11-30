@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import api from "../utils/api";
+import api, { onAuthTokenChange, setAuthToken } from "../utils/api";
+import { getApiErrorMessage } from "@/lib/api-errors";
 
 export interface AuthUser {
   id: number;
@@ -20,13 +21,14 @@ export interface AuthUser {
 interface AuthState {
   user: AuthUser | null;
   token: string | null;
-  refreshToken: string | null;
   setUser: (user: AuthUser | null) => void;
   setToken: (token: string | null) => void;
-  login: (email: string, password: string) => Promise<any>;
-  register: (data: { name: string; email: string; password: string }) => Promise<any>;
-  updateProfile: (data: { name?: string; email?: string; avatar?: string }) => Promise<any>;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<unknown>;
+  register: (data: { name: string; email: string; password: string }) => Promise<unknown>;
+  updateProfile: (data: { name?: string; email?: string; avatar?: string }) => Promise<unknown>;
+  /** Renova o access token usando o cookie HttpOnly (ex.: apos recarregar a pagina). */
+  bootstrap: () => Promise<boolean>;
+  logout: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -34,10 +36,9 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       user: null,
       token: null,
-      refreshToken: null,
 
       setUser: (user) => set({ user }),
-      setToken: (token) => set({ token }),
+      setToken: (token) => setAuthToken(token),
 
       login: async (email, password) => {
         const formData = new FormData();
@@ -45,14 +46,11 @@ export const useAuthStore = create<AuthState>()(
         formData.append("password", password);
         try {
           const response = await api.post("/auth/token", formData);
-          set({
-            user: response.data.user,
-            token: response.data.access_token,
-            refreshToken: response.data.refresh_token,
-          });
+          setAuthToken(response.data.access_token);
+          set({ user: response.data.user });
           return response.data;
-        } catch (error: any) {
-          throw error.response?.data?.detail || "Login failed";
+        } catch (error: unknown) {
+          throw getApiErrorMessage(error, "Não foi possível entrar. Tente novamente.", "login");
         }
       },
 
@@ -60,12 +58,8 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = await api.post("/auth/register", userData);
           return response.data;
-        } catch (error: any) {
-          const detail = error.response?.data?.detail;
-          if (Array.isArray(detail)) {
-            throw detail.map((e: any) => e.msg).join("; ");
-          }
-          throw detail || "Registration failed";
+        } catch (error: unknown) {
+          throw getApiErrorMessage(error, "Não foi possível criar sua conta. Tente novamente.");
         }
       },
 
@@ -74,13 +68,40 @@ export const useAuthStore = create<AuthState>()(
           const response = await api.put("/auth/me", data);
           set({ user: response.data });
           return response.data;
-        } catch (error: any) {
-          throw error.response?.data?.detail || "Update failed";
+        } catch (error: unknown) {
+          throw getApiErrorMessage(error, "Não foi possível atualizar seu perfil.");
         }
       },
 
-      logout: () => set({ user: null, token: null, refreshToken: null }),
+      bootstrap: async () => {
+        try {
+          const resp = await api.post("/auth/refresh");
+          setAuthToken(resp.data.access_token);
+          set({ user: resp.data.user });
+          return true;
+        } catch {
+          setAuthToken(null);
+          set({ user: null });
+          return false;
+        }
+      },
+
+      logout: async () => {
+        try {
+          await api.post("/auth/logout");
+        } catch {
+          // Mesmo sem conexao, a sessao local e encerrada.
+        }
+        setAuthToken(null);
+        set({ user: null });
+      },
     }),
-    { name: "auth-storage" }
-  )
+    {
+      name: "auth-storage",
+      // Nada de token (nem refresh) em localStorage.
+      partialize: (state) => ({ user: state.user }) as AuthState,
+    },
+  ),
 );
+
+onAuthTokenChange((token) => useAuthStore.setState({ token }));
