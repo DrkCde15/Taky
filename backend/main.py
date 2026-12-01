@@ -1,4 +1,6 @@
 import asyncio
+from alembic import command
+from alembic.config import Config
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -24,6 +26,12 @@ logger = logging.getLogger("taky")
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 app = FastAPI(title="Taky API", version="2.0.0")
+
+
+@app.on_event("startup")
+async def run_database_migrations():
+    alembic_config = Config(str(Path(__file__).resolve().parent / "alembic.ini"))
+    command.upgrade(alembic_config, "head")
 
 
 @app.middleware("http")
