@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Header, HTTPException
+from fastapi import APIRouter, Depends, Query, UploadFile, File, Header, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -18,10 +18,12 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 @router.get("", response_model=List[Task])
 def get_tasks(
     project_id: int,
+    skip: int = 0,
+    limit: int = Query(default=200, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return task_service.get_all_tasks(db, project_id, current_user)
+    return task_service.get_all_tasks(db, project_id, current_user, skip=skip, limit=limit)
 
 
 @router.post("", response_model=Task)

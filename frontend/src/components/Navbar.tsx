@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, LayoutGrid, Plus, Filter, Calendar, Users, BarChart3 } from "lucide-react";
+import { LogOut, LayoutGrid, Plus, Filter, Search, Calendar, Users, BarChart3 } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
 import NotificationBell from "./NotificationBell";
 import type { Member } from "@/stores/useTaskStore";
@@ -9,6 +9,8 @@ interface Props {
   onCreateTask?: () => void;
   onFilterChange?: (id: string) => void;
   filterValue?: string;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
   members?: Member[];
   showNewTask?: boolean;
 }
@@ -23,6 +25,8 @@ export default function Navbar({
   onCreateTask,
   onFilterChange,
   filterValue,
+  searchValue,
+  onSearchChange,
   members,
   showNewTask,
 }: Props) {
@@ -71,6 +75,20 @@ export default function Navbar({
         </nav>
 
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+          {onSearchChange && (
+            <label className="hidden items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 lg:flex">
+              <Search size={14} className="text-muted-foreground" />
+              <input
+                type="search"
+                value={searchValue || ""}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Buscar tarefa..."
+                aria-label="Buscar tarefa"
+                className="w-36 bg-transparent text-sm outline-none placeholder:text-muted-foreground/60 xl:w-52"
+              />
+            </label>
+          )}
+
           {onFilterChange && (
             <div className="hidden items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 sm:flex">
               <Filter size={14} className="text-muted-foreground" />
@@ -80,6 +98,7 @@ export default function Navbar({
                 className="bg-transparent text-sm font-medium text-foreground outline-none"
               >
                 <option value="all">Todos os membros</option>
+                <option value="me">Minhas tarefas</option>
                 {members?.map((m) => (
                   <option key={m.id} value={String(m.id)}>
                     {m.name}

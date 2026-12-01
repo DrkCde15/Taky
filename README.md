@@ -16,6 +16,7 @@ Taky é um aplicativo de gerenciamento de tarefas com quadro Kanban drag-and-dro
 
 ### Quadro Kanban
 - Arraste tarefas entre colunas (A Fazer, Em Andamento, Bloqueado, Concluído) via `@dnd-kit`
+- Busca por título/descrição/tags e filtro por membro ou "Minhas tarefas"
 - Níveis de prioridade (Baixa/Média/Alta) com cores distintas e tags personalizadas
 - Modal de edição com abas: detalhes (com editor markdown), comentários, histórico de alterações e anexos
 - Criação rápida de tarefas diretamente do navbar
@@ -42,7 +43,7 @@ Taky é um aplicativo de gerenciamento de tarefas com quadro Kanban drag-and-dro
 - Notificações automáticas ao ser atribuído a uma tarefa, ao ter status alterado ou ao receber comentário
 - Sino no navbar com contador de não lidas
 - Dropdown com lista de notificações e ação de marcar como lida
-- Polling automático a cada 60s
+- Entrega em tempo real via WebSocket (com fallback de polling a cada 5 min)
 
 ### Comentários e Histórico
 - Comentários com suporte a markdown em cada tarefa
@@ -235,6 +236,12 @@ npm run preview
 
 O deploy canônico é no **Render**: `backend/build.sh` instala o Node, gera `frontend/dist` e o FastAPI serve os arquivos estáticos junto com a API (catch-all em `main.py`). Assim, frontend e API compartilham a mesma origem e não é preciso configurar `VITE_API_URL`.
 
+Start Command do Web Service:
+
+```bash
+alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT
+```
+
 Variáveis obrigatórias no serviço do Render:
 
 ```dotenv
@@ -269,6 +276,14 @@ frontend/dist/
 ```
 
 A rota `/` redireciona no cliente para `/login` (sem sessão) ou `/tarefas` (com sessão).
+
+### Operação e rollback
+
+- **Health check**: `GET /health` no Web Service (200 quando API + banco respondem, 503 caso contrário).
+- **Logs**: o app emite uma linha JSON por requisição com `request_id`, `method`, `path`, `status` e `duration_ms`, e devolve o header `X-Request-ID`. Use esse id para correlacionar com os logs do Render.
+- **Migrations**: `alembic upgrade head` roda no start (`Procfile`). Para criar uma nova migration após alterar um modelo: `cd backend && alembic revision --autogenerate -m "descricao"`.
+- **Rollback do banco (Neon)**: o plano tem PITR de 6 h. No console da Neon, abra o projeto `taky` → *Branches* → *Restore* → escolha o timestamp anterior ao problema e restaure para um **novo branch**. Teste, depois troque `DATABASE_URL` no Render para a URL do novo branch e faça redeploy. Evite restaurar sobre a branch `main` sem backup.
+- **Rollback de código**: no Render, *Deployments* → selecione um deploy anterior → *Redeploy*.
 
 ---
 

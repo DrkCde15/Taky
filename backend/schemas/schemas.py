@@ -237,3 +237,81 @@ class NotificationResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class MeetingParticipantResponse(BaseModel):
+    id: Optional[int] = None
+    name: str
+    email: str
+
+    class Config:
+        from_attributes = True
+
+
+class MeetingParticipantInput(BaseModel):
+    id: Optional[int] = None
+    name: Optional[str] = None
+    email: Optional[str] = None
+
+
+class MeetingResponse(BaseModel):
+    id: int
+    title: str
+    starts_at: datetime
+    duration_minutes: int
+    description: Optional[str] = None
+    creator_id: int
+    team_id: Optional[int] = None
+    participants: List[MeetingParticipantResponse] = []
+
+    class Config:
+        from_attributes = True
+
+
+class MeetingCreate(BaseModel):
+    title: str
+    starts_at: datetime
+    duration_minutes: int = 30
+    # Participantes podem ser usuarios do sistema ou convidados externos (nome/e-mail).
+    participants: List[MeetingParticipantInput] = []
+    participant_ids: List[int] = []
+    description: Optional[str] = None
+    team_id: Optional[int] = None
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Informe um título")
+        return v
+
+    @field_validator("duration_minutes")
+    @classmethod
+    def validate_duration(cls, v: int) -> int:
+        if not 5 <= v <= 480:
+            raise ValueError("A duração deve estar entre 5 e 480 minutos")
+        return v
+
+
+class AvailabilityInput(BaseModel):
+    weekday: int
+    start_time: str
+    end_time: str
+    slot_minutes: int = 30
+
+
+class AvailabilityResponse(BaseModel):
+    id: int
+    weekday: int
+    start_time: str
+    end_time: str
+    slot_minutes: int
+
+    class Config:
+        from_attributes = True
+
+
+class AvailableSlot(BaseModel):
+    start: datetime
+    label: str

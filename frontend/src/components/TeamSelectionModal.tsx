@@ -40,7 +40,9 @@ function AdminTeamSetup({
       const membership = res.data.members?.find((m: any) => m.user_id === user.id);
       setUser({
         ...user,
-        team_memberships: membership ? [...(user.team_memberships || []), membership] : user.team_memberships
+        team_memberships: membership
+          ? [...(user.team_memberships || []), membership]
+          : user.team_memberships,
       });
       toast.success(`Equipe "${res.data.name}" criada com sucesso!`);
     } catch (err: any) {
@@ -58,16 +60,12 @@ function AdminTeamSetup({
             <Plus size={24} className="text-primary" />
           </div>
         </div>
-        <h3 className="text-center text-xl font-bold tracking-tight">
-          Criar equipe
-        </h3>
+        <h3 className="text-center text-xl font-bold tracking-tight">Criar equipe</h3>
         <p className="mt-1 text-center text-sm text-muted-foreground">
           Crie sua primeira equipe para começar a gerenciar
         </p>
 
-        {error && (
-          <p className="mt-3 text-center text-sm font-medium text-destructive">{error}</p>
-        )}
+        {error && <p className="mt-3 text-center text-sm font-medium text-destructive">{error}</p>}
 
         <form onSubmit={create} className="mt-6 space-y-4">
           <input
@@ -132,16 +130,12 @@ function MemberTeamSelection({
             <Users size={24} className="text-primary" />
           </div>
         </div>
-        <h3 className="text-center text-xl font-bold tracking-tight">
-          Escolha sua equipe
-        </h3>
+        <h3 className="text-center text-xl font-bold tracking-tight">Escolha sua equipe</h3>
         <p className="mt-1 text-center text-sm text-muted-foreground">
           Selecione em qual equipe você deseja se integrar
         </p>
 
-        {error && (
-          <p className="mt-3 text-center text-sm font-medium text-destructive">{error}</p>
-        )}
+        {error && <p className="mt-3 text-center text-sm font-medium text-destructive">{error}</p>}
 
         <div className="mt-6 max-h-64 space-y-2 overflow-y-auto">
           {loading ? (

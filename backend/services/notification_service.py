@@ -1,3 +1,5 @@
+import asyncio
+import json
 import logging
 from datetime import datetime, timedelta, date
 from sqlalchemy.orm import Session
@@ -6,15 +8,14 @@ from models.models import Notification, User, Task, TaskReminder
 from fastapi import HTTPException, status
 from utils.email import enviar_email_notificacao
 from core.config import settings
+from core.websocket import manager
 
 logger = logging.getLogger(__name__)
-
-FRONTEND_URL = "http://localhost:5173"
 
 
 def _build_notification_link(task_id: int = None) -> str | None:
     if task_id:
-        return f"{FRONTEND_URL}/tasks/{task_id}"
+        return f"{settings.FRONTEND_URL.rstrip('/')}/tarefas?task={task_id}"
     return None
 
 
@@ -33,6 +34,17 @@ def create_notification(db: Session, user_id: int, actor_id: int, type: str, mes
     )
     db.add(notif)
     db.commit()
+    db.refresh(notif)
+
+    # Notifica em tempo real via WebSocket (sem polling no cliente).
+    if manager.loop and not manager.loop.is_closed():
+        payload = json.dumps(
+            {
+                "event": "NOTIFICATION_CREATED",
+                "data": {"id": notif.id, "message": message, "type": type},
+            }
+        )
+        asyncio.run_coroutine_threadsafe(manager.broadcast_to_user(user_id, payload), manager.loop)
 
     should_send = send_email if send_email is not None else (type in EMAIL_TYPES)
     if should_send:

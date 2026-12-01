@@ -63,13 +63,9 @@ export default function TaskCard({ task, onClick, member }: Props) {
         </div>
       )}
 
-      <h4 className="mt-2 text-sm font-semibold leading-snug text-foreground">
-        {task.title}
-      </h4>
+      <h4 className="mt-2 text-sm font-semibold leading-snug text-foreground">{task.title}</h4>
       {task.description && (
-        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-          {task.description}
-        </p>
+        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{task.description}</p>
       )}
 
       <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5">
@@ -104,7 +100,7 @@ export default function TaskCard({ task, onClick, member }: Props) {
                 className="h-full w-full rounded-full object-cover"
               />
             ) : (
-              member.name?.[0]?.toUpperCase() ?? "?"
+              (member.name?.[0]?.toUpperCase() ?? "?")
             )}
           </div>
         )}

@@ -33,7 +33,9 @@ function ResetPasswordPage() {
       setDone(true);
       toast.success("Senha redefinida com sucesso!");
     } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Não foi possível redefinir sua senha. Tente novamente."));
+      toast.error(
+        getApiErrorMessage(err, "Não foi possível redefinir sua senha. Tente novamente."),
+      );
     } finally {
       setLoading(false);
     }

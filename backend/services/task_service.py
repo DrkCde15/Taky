@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from models.models import Task, TaskHistory, Comment, TaskFile, User, Notification, TimeLog
 from schemas.schemas import TaskCreate
 from fastapi import HTTPException, status
@@ -18,14 +18,31 @@ STATUS_LABELS = {
 }
 
 
-def get_all_tasks(db: Session, project_id: int, current_user: User) -> list[Task]:
+def get_all_tasks(
+    db: Session,
+    project_id: int,
+    current_user: User,
+    skip: int = 0,
+    limit: int = 200,
+) -> list[Task]:
     require_project(db, current_user, project_id)
-    query = db.query(Task).filter(Task.project_id == project_id)
+    # Evita N+1: sem isso, cada tarefa dispara 4-5 queries ao serializar.
+    query = (
+        db.query(Task)
+        .options(
+            selectinload(Task.comments),
+            selectinload(Task.files),
+            selectinload(Task.history),
+            selectinload(Task.timelogs),
+            selectinload(Task.subtasks),
+        )
+        .filter(Task.project_id == project_id)
+    )
     if current_user.role != "admin":
         query = query.filter(
             (Task.user_id == current_user.id) | (Task.creator_id == current_user.id)
         )
-    return query.all()
+    return query.order_by(Task.id).offset(skip).limit(limit).all()
 
 
 def create_task(db: Session, task_data: TaskCreate, current_user: User) -> Task:

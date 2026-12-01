@@ -4,15 +4,13 @@
 //     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
-import tsconfigPaths from 'vite-tsconfig-paths';
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), tsconfigPaths()],
   // BASE_URL substituido no HTML precisa terminar com "/" (ex.: /Taky/).
-  base: process.env.VITE_BASE_PATH
-    ? process.env.VITE_BASE_PATH.replace(/\/?$/, '/')
-    : '/',
+  base: process.env.VITE_BASE_PATH ? process.env.VITE_BASE_PATH.replace(/\/?$/, "/") : "/",
 });

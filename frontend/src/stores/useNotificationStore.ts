@@ -45,9 +45,7 @@ export const useNotificationStore = create<NotificationState>()((set) => ({
     try {
       await api.patch(`/notifications/${notifId}/read`);
       set((state) => ({
-        notifications: state.notifications.map((n) =>
-          n.id === notifId ? { ...n, read: 1 } : n
-        ),
+        notifications: state.notifications.map((n) => (n.id === notifId ? { ...n, read: 1 } : n)),
         unreadCount: Math.max(0, state.unreadCount - 1),
       }));
     } catch {

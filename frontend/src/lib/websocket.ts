@@ -13,6 +13,8 @@ type WebSocketEventListener = (data: unknown) => void;
 
 class WebSocketClient {
   private ws: WebSocket | null = null;
+  private notificationWs: WebSocket | null = null;
+  private notificationAttempts = 0;
   private projectId: number | null = null;
   private url: string = "";
   private reconnectAttempts = 0;
@@ -39,16 +41,7 @@ class WebSocketClient {
       this.reconnectAttempts = 0;
     };
 
-    this.ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.event && this.listeners[data.event]) {
-          this.listeners[data.event].forEach((cb) => cb(data.data));
-        }
-      } catch (e) {
-        console.error("Failed to parse WS message", e);
-      }
-    };
+    this.ws.onmessage = (event) => this.handleMessage(event);
 
     this.ws.onclose = () => {
       console.log("WS closed");
@@ -59,6 +52,43 @@ class WebSocketClient {
       console.error("WS Error", error);
       this.ws?.close();
     };
+  }
+
+  private handleMessage(event: MessageEvent) {
+    try {
+      const data = JSON.parse(event.data);
+      if (data.event && this.listeners[data.event]) {
+        this.listeners[data.event].forEach((cb) => cb(data.data));
+      }
+    } catch (e) {
+      console.error("Failed to parse WS message", e);
+    }
+  }
+
+  /** Canal de notificacoes do usuario, independente do projeto aberto. */
+  connectNotifications() {
+    if (this.notificationWs && this.notificationWs.readyState <= WebSocket.OPEN) return;
+    const token = getAuthToken();
+    if (!token) return;
+    const url = `${wsBase}/ws/notifications?token=${encodeURIComponent(token)}`;
+    const socket = new WebSocket(url);
+    this.notificationWs = socket;
+    socket.onopen = () => {
+      this.notificationAttempts = 0;
+    };
+    socket.onmessage = (event) => this.handleMessage(event);
+    socket.onclose = () => {
+      if (this.notificationWs === socket) this.notificationWs = null;
+      if (this.notificationAttempts < this.maxReconnectAttempts) {
+        this.notificationAttempts++;
+        setTimeout(() => this.connectNotifications(), 2000 * this.notificationAttempts);
+      }
+    };
+  }
+
+  disconnectNotifications() {
+    this.notificationWs?.close();
+    this.notificationWs = null;
   }
 
   private attemptReconnect() {

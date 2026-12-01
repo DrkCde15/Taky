@@ -131,14 +131,18 @@ export function AuthShell({
         </div>
         <div className="text-primary-foreground">
           <h2 className="text-4xl font-black leading-tight tracking-tight">
-            Organize o caos.<br />Entregue com clareza.
+            Organize o caos.
+            <br />
+            Entregue com clareza.
           </h2>
           <p className="mt-4 max-w-md text-base text-primary-foreground/85">
-            Quadros Kanban inteligentes, calendário compartilhado e analytics em tempo real
-            para times que constroem juntos.
+            Quadros Kanban inteligentes, calendário compartilhado e analytics em tempo real para
+            times que constroem juntos.
           </p>
         </div>
-        <div className="text-xs text-primary-foreground/70">© Taky — todos os direitos reservados.</div>
+        <div className="text-xs text-primary-foreground/70">
+          © Taky — todos os direitos reservados.
+        </div>
       </div>
 
       <div className="flex items-center justify-center p-6 sm:p-12">

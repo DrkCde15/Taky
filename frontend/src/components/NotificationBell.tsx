@@ -108,9 +108,7 @@ export default function NotificationBell() {
                 >
                   <span className="text-lg leading-none">{TYPE_ICONS[n.type] || "🔔"}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm leading-snug text-foreground">
-                      {n.message}
-                    </p>
+                    <p className="break-words text-sm leading-snug text-foreground">{n.message}</p>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {since(n.created_at)}
                     </span>

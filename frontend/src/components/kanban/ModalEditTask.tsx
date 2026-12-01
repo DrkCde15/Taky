@@ -39,7 +39,7 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
   const { updateTask, deleteTask, addComment, uploadFile } = useTaskStore();
 
   const [activeTab, setActiveTab] = useState<"details" | "comments" | "history" | "files">(
-    "details"
+    "details",
   );
   const [edited, setEdited] = useState<Task>({ ...task });
   const [commentInput, setCommentInput] = useState("");
@@ -48,7 +48,12 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
 
   const TABS = [
     { id: "details", label: "Detalhes", icon: FileText, count: 0 },
-    { id: "comments", label: "Comentários", icon: MessageSquare, count: task.comments?.length ?? 0 },
+    {
+      id: "comments",
+      label: "Comentários",
+      icon: MessageSquare,
+      count: task.comments?.length ?? 0,
+    },
     { id: "history", label: "Histórico", icon: HistoryIcon, count: 0 },
     { id: "files", label: "Arquivos", icon: Paperclip, count: task.files?.length ?? 0 },
   ] as const;
@@ -103,9 +108,7 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
           {/* Header */}
           <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4 sm:px-8">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="font-mono text-sm font-bold text-muted-foreground">
-                #{task.id}
-              </span>
+              <span className="font-mono text-sm font-bold text-muted-foreground">#{task.id}</span>
               <span className="h-4 w-px bg-border" />
               <select
                 value={edited.status}
@@ -185,7 +188,10 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
                         onChange={(val) => handleUpdate("description", val || "")}
                         preview="live"
                         height={300}
-                        style={{ backgroundColor: "var(--surface-1)", border: "1px solid var(--border)" }}
+                        style={{
+                          backgroundColor: "var(--surface-1)",
+                          border: "1px solid var(--border)",
+                        }}
                       />
                     </div>
                   </div>
@@ -202,7 +208,7 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
                           onClick={() =>
                             handleUpdate(
                               "tags",
-                              edited.tags.filter((t) => t !== tag)
+                              edited.tags.filter((t) => t !== tag),
                             )
                           }
                           className="rounded p-0.5 hover:bg-primary/20"
@@ -252,7 +258,7 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
                       [...task.comments]
                         .sort(
                           (a, b) =>
-                            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+                            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
                         )
                         .map((c) => (
                           <div key={c.id} className="flex gap-3">
@@ -266,8 +272,14 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
                                   {format(new Date(c.created_at), "dd MMM, HH:mm")}
                                 </span>
                               </div>
-                              <div data-color-mode="dark" className="mt-1 rounded-xl rounded-tl-sm border border-border bg-surface-1 px-3 py-2 text-sm">
-                                <MDEditor.Markdown source={c.content} style={{ backgroundColor: "transparent", fontSize: "14px" }} />
+                              <div
+                                data-color-mode="dark"
+                                className="mt-1 rounded-xl rounded-tl-sm border border-border bg-surface-1 px-3 py-2 text-sm"
+                              >
+                                <MDEditor.Markdown
+                                  source={c.content}
+                                  style={{ backgroundColor: "transparent", fontSize: "14px" }}
+                                />
                               </div>
                             </div>
                           </div>
@@ -288,8 +300,7 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
                       {[...task.history]
                         .sort(
                           (a, b) =>
-                            new Date(b.created_at).getTime() -
-                            new Date(a.created_at).getTime()
+                            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
                         )
                         .map((log) => (
                           <li key={log.id} className="mb-4">
@@ -312,9 +323,7 @@ export default function ModalEditTask({ task, members, onClose }: Props) {
                     className="grid cursor-pointer place-items-center rounded-xl border-2 border-dashed border-border bg-surface-1 px-6 py-10 text-center transition-colors hover:border-primary/50 hover:bg-primary/5"
                   >
                     <Upload size={32} className="mb-3 text-muted-foreground" />
-                    <p className="text-sm font-semibold">
-                      Arraste arquivos ou clique para enviar
-                    </p>
+                    <p className="text-sm font-semibold">Arraste arquivos ou clique para enviar</p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       PDF, XLSX, JSON, DOCX até 10MB
                     </p>

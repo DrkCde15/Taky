@@ -33,9 +33,7 @@ export default function Column({ id, title, tasks, members, onTaskClick }: Props
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
           <span className={`h-2 w-2 rounded-full ${tone.dot} shadow-[0_0_8px_currentColor]`} />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-            {title}
-          </h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{title}</h3>
         </div>
         <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-muted-foreground">
           {tasks.length}
@@ -49,12 +47,7 @@ export default function Column({ id, title, tasks, members, onTaskClick }: Props
           </div>
         ) : (
           tasks.map((t) => (
-            <TaskCard
-              key={t.id}
-              task={t}
-              onClick={onTaskClick}
-              member={memberById(t.memberId)}
-            />
+            <TaskCard key={t.id} task={t} onClick={onTaskClick} member={memberById(t.memberId)} />
           ))
         )}
       </div>

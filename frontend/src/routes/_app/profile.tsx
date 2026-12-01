@@ -34,17 +34,23 @@ function ProfilePage() {
   };
 
   const getTeamName = (teamId: number) => {
-    return teams.find(t => t.id === teamId)?.name || `Equipe #${teamId}`;
+    return teams.find((t) => t.id === teamId)?.name || `Equipe #${teamId}`;
   };
 
   return (
     <>
       <Navbar />
-      <main className="mx-auto max-w-[1000px] px-4 py-8 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto max-w-[1000px] px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Configurações</p>
-          <h1 className="text-gradient mt-1 text-3xl font-black tracking-tight sm:text-4xl">Meu Perfil</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Gerencie suas informações pessoais e conexões de equipe.</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Configurações
+          </p>
+          <h1 className="text-gradient mt-1 text-3xl font-black tracking-tight sm:text-4xl">
+            Meu Perfil
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Gerencie suas informações pessoais e conexões de equipe.
+          </p>
         </div>
 
         <div className="grid gap-8 md:grid-cols-[1fr_360px]">
@@ -134,18 +140,27 @@ function ProfilePage() {
                   {user?.team_memberships?.length || 0}
                 </span>
               </div>
-              
+
               <ul className="space-y-3">
                 {!user?.team_memberships?.length ? (
-                  <p className="text-center text-xs text-muted-foreground py-4">Você não está em nenhuma equipe.</p>
+                  <p className="text-center text-xs text-muted-foreground py-4">
+                    Você não está em nenhuma equipe.
+                  </p>
                 ) : (
                   user.team_memberships.map((tm) => (
-                    <li key={tm.id} className="flex items-center justify-between rounded-xl border border-border bg-surface-1 p-3 transition-colors hover:border-primary/50">
+                    <li
+                      key={tm.id}
+                      className="flex items-center justify-between rounded-xl border border-border bg-surface-1 p-3 transition-colors hover:border-primary/50"
+                    >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold">{getTeamName(tm.team_id)}</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">Membro desde {new Date(tm.created_at).toLocaleDateString()}</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          Membro desde {new Date(tm.created_at).toLocaleDateString()}
+                        </p>
                       </div>
-                      <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${tm.role === 'admin' ? 'bg-warning/20 text-warning' : 'bg-surface-3 text-muted-foreground'}`}>
+                      <span
+                        className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${tm.role === "admin" ? "bg-warning/20 text-warning" : "bg-surface-3 text-muted-foreground"}`}
+                      >
                         {tm.role}
                       </span>
                     </li>
@@ -153,11 +168,12 @@ function ProfilePage() {
                 )}
               </ul>
             </div>
-            
+
             <div className="rounded-2xl border border-border bg-surface-1/50 p-6 text-center">
               <Shield className="mx-auto mb-2 text-muted-foreground opacity-50" size={24} />
               <p className="text-xs text-muted-foreground">
-                Sua conta está segura. Para trocar sua senha, entre em contato com um administrador do sistema.
+                Sua conta está segura. Para trocar sua senha, entre em contato com um administrador
+                do sistema.
               </p>
             </div>
           </aside>

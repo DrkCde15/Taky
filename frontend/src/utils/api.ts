@@ -8,8 +8,15 @@ const isLocalUrl = configuredUrl && /localhost|127\.0\.0\.1/.test(configuredUrl)
 const isLocalHost =
   typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
 
-export const baseURL =
-  configuredUrl && (!isLocalUrl || isLocalHost) ? configuredUrl.replace(/\/+$/, "") : "";
+// Em dev (Vite na 5173) nao ha proxy: usa a API em :8000 por padrao.
+// Em producao, sem VITE_API_URL, usa a mesma origem.
+const localDefault = isLocalHost ? "http://localhost:8000" : "";
+
+export const baseURL = configuredUrl
+  ? isLocalUrl && !isLocalHost
+    ? ""
+    : configuredUrl.replace(/\/+$/, "")
+  : localDefault;
 
 export const api = axios.create({ baseURL, withCredentials: true });
 

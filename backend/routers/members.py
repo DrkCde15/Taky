@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import List
 from core.database import get_db
@@ -12,10 +12,12 @@ router = APIRouter(prefix="/members", tags=["members"])
 
 @router.get("", response_model=List[User])
 def get_members(
+    skip: int = 0,
+    limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: UserModel = Depends(get_current_user),
 ):
-    return member_service.get_all_members(db)
+    return member_service.get_all_members(db, skip=skip, limit=limit)
 
 
 @router.delete("/{member_id}")

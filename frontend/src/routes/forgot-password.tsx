@@ -57,8 +57,7 @@ function ForgotPasswordPage() {
       {sent ? (
         <div className="space-y-4 text-center">
           <div className="rounded-xl bg-primary/10 p-4 text-sm text-foreground">
-            Se o e-mail estiver cadastrado, você receberá um link de redefinição em
-            breve.
+            Se o e-mail estiver cadastrado, você receberá um link de redefinição em breve.
           </div>
           <Link
             to="/login"

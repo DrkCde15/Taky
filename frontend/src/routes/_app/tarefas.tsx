@@ -1,18 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
-import {
-  DndContext,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
+import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Column from "@/components/kanban/Column";
 // O editor markdown e pesado; so e baixado quando o modal abre.
 const ModalEditTask = lazy(() => import("@/components/kanban/ModalEditTask"));
 import { useTaskStore, type Task } from "@/stores/useTaskStore";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { wsClient } from "@/lib/websocket";
 
 export const Route = createFileRoute("/_app/tarefas")({
@@ -48,10 +43,10 @@ function DashboardPage() {
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const currentUserId = useAuthStore((s) => s.user?.id);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
-  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   useEffect(() => {
     const c = new AbortController();
@@ -89,10 +84,15 @@ function DashboardPage() {
     }
   };
 
-  const filtered =
-    filterMemberId === "all"
-      ? tasks
-      : tasks.filter((t) => t.memberId === filterMemberId);
+  const query = search.trim().toLowerCase();
+  const filtered = tasks.filter((t) => {
+    if (filterMemberId === "me" && t.memberId !== String(currentUserId)) return false;
+    if (filterMemberId !== "all" && filterMemberId !== "me" && t.memberId !== filterMemberId)
+      return false;
+    if (!query) return true;
+    const haystack = [t.title, t.description, ...(t.tags || [])].join(" ").toLowerCase();
+    return haystack.includes(query);
+  });
 
   const tasksByCol = (status: string) => filtered.filter((t) => t.status === status);
 
@@ -100,34 +100,44 @@ function DashboardPage() {
     return (
       <>
         <Navbar members={members} />
-        <main className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
+        <main id="main-content" className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-lg text-center">
             <h2 className="text-2xl font-bold">Selecione um Projeto</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Para ver o Kanban, escolha uma equipe e depois um projeto.
             </p>
-            
+
             <div className="mt-8 space-y-4 text-left">
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Equipe</label>
-                <select 
+                <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Equipe
+                </label>
+                <select
                   className="mt-1 w-full rounded-lg border border-border bg-surface-1 px-3 py-3 text-sm outline-none focus:border-primary"
                   value={selectedTeamId || ""}
-                  onChange={e => setSelectedTeamId(Number(e.target.value))}
+                  onChange={(e) => setSelectedTeamId(Number(e.target.value))}
                 >
                   <option value="">Selecione uma equipe</option>
-                  {teams.map(t => <option key={t.id} value={t.id} className="bg-surface-2">{t.name}</option>)}
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id} className="bg-surface-2">
+                      {t.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               {selectedTeamId && (
                 <div className="mt-6">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Projetos</label>
+                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
+                    Projetos
+                  </label>
                   <div className="grid gap-3">
                     {projects.length === 0 ? (
-                      <p className="text-sm text-muted-foreground rounded-lg border border-dashed border-border p-4 text-center">Nenhum projeto encontrado para esta equipe.</p>
+                      <p className="text-sm text-muted-foreground rounded-lg border border-dashed border-border p-4 text-center">
+                        Nenhum projeto encontrado para esta equipe.
+                      </p>
                     ) : (
-                      projects.map(p => (
+                      projects.map((p) => (
                         <button
                           key={p.id}
                           onClick={() => setActiveProject(p.id)}
@@ -135,7 +145,11 @@ function DashboardPage() {
                         >
                           <div>
                             <span className="block font-bold">{p.name}</span>
-                            {p.description && <span className="block text-xs text-muted-foreground mt-1">{p.description}</span>}
+                            {p.description && (
+                              <span className="block text-xs text-muted-foreground mt-1">
+                                {p.description}
+                              </span>
+                            )}
                           </div>
                           <span className="text-primary">&rarr;</span>
                         </button>
@@ -144,15 +158,19 @@ function DashboardPage() {
                   </div>
 
                   <div className="mt-4 pt-4 border-t border-border">
-                    <p className="text-xs font-semibold mb-2 text-muted-foreground">CRIAR NOVO PROJETO</p>
-                    <form 
+                    <p className="text-xs font-semibold mb-2 text-muted-foreground">
+                      CRIAR NOVO PROJETO
+                    </p>
+                    <form
                       onSubmit={async (e) => {
                         e.preventDefault();
                         const form = e.target as HTMLFormElement;
                         const input = form.elements.namedItem("projectName") as HTMLInputElement;
                         if (input.value.trim()) {
                           try {
-                            await useTaskStore.getState().addProject(selectedTeamId, input.value.trim());
+                            await useTaskStore
+                              .getState()
+                              .addProject(selectedTeamId, input.value.trim());
                             input.value = "";
                             toast.success("Projeto criado!");
                           } catch (err: any) {
@@ -162,13 +180,13 @@ function DashboardPage() {
                       }}
                       className="flex gap-2"
                     >
-                      <input 
+                      <input
                         name="projectName"
-                        placeholder="Nome do novo projeto" 
+                        placeholder="Nome do novo projeto"
                         required
                         className="flex-1 rounded-lg border border-border bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
                       />
-                      <button 
+                      <button
                         type="submit"
                         className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90"
                       >
@@ -185,7 +203,7 @@ function DashboardPage() {
     );
   }
 
-  const activeProject = projects.find(p => p.id === activeProjectId);
+  const activeProject = projects.find((p) => p.id === activeProjectId);
 
   return (
     <>
@@ -194,10 +212,12 @@ function DashboardPage() {
         showNewTask
         filterValue={filterMemberId}
         onFilterChange={setFilterMember}
+        searchValue={search}
+        onSearchChange={setSearch}
         members={members}
       />
 
-      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -211,7 +231,7 @@ function DashboardPage() {
               <span className="text-foreground">{filtered.length}</span> tarefas visíveis.
             </p>
           </div>
-          <button 
+          <button
             onClick={() => setActiveProject(null)}
             className="text-sm font-semibold text-primary underline transition-opacity hover:opacity-80"
           >
@@ -220,8 +240,23 @@ function DashboardPage() {
         </div>
 
         {loading && tasks.length === 0 ? (
-          <div className="grid h-[60vh] place-items-center text-sm text-muted-foreground">
-            Carregando...
+          <div
+            role="status"
+            aria-label="Carregando tarefas"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {COLUMNS.map((c) => (
+              <div
+                key={c.id}
+                className="space-y-3 rounded-xl border border-border bg-surface-1/50 p-4"
+              >
+                <div className="h-4 w-24 animate-pulse rounded bg-surface-3" />
+                {[0, 1].map((i) => (
+                  <div key={i} className="h-24 animate-pulse rounded-lg bg-surface-2" />
+                ))}
+              </div>
+            ))}
+            <span className="sr-only">Carregando tarefas...</span>
           </div>
         ) : (
           <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
@@ -243,11 +278,7 @@ function DashboardPage() {
 
       {activeTask && (
         <Suspense fallback={null}>
-          <ModalEditTask
-            task={activeTask}
-            members={members}
-            onClose={() => setActiveTask(null)}
-          />
+          <ModalEditTask task={activeTask} members={members} onClose={() => setActiveTask(null)} />
         </Suspense>
       )}
 
@@ -347,7 +378,9 @@ function CreateTaskModal({
                 required
                 className="mt-1 w-full rounded-lg border border-border bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
               >
-                <option value="" disabled>Selecione</option>
+                <option value="" disabled>
+                  Selecione
+                </option>
                 {members.map((m) => (
                   <option key={m.id} value={String(m.id)} className="bg-surface-2">
                     {m.name}
@@ -364,9 +397,15 @@ function CreateTaskModal({
                 onChange={(e) => setPriority(e.target.value as any)}
                 className="mt-1 w-full rounded-lg border border-border bg-surface-1 px-3 py-2 text-sm outline-none focus:border-primary"
               >
-                <option value="low" className="bg-surface-2">Baixa</option>
-                <option value="medium" className="bg-surface-2">Média</option>
-                <option value="high" className="bg-surface-2">Alta</option>
+                <option value="low" className="bg-surface-2">
+                  Baixa
+                </option>
+                <option value="medium" className="bg-surface-2">
+                  Média
+                </option>
+                <option value="high" className="bg-surface-2">
+                  Alta
+                </option>
               </select>
             </div>
           </div>

@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Text, UniqueConstraint
 from sqlalchemy.orm import relationship, backref
 import datetime
+import secrets
 from core.database import Base
 
 
@@ -187,3 +188,58 @@ class AuthRateLimit(Base):
         default=lambda: datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
         index=True,
     )
+
+
+class Meeting(Base):
+    __tablename__ = "meetings"
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    starts_at = Column(DateTime, nullable=False, index=True)
+    duration_minutes = Column(Integer, nullable=False, default=30)
+    description = Column(Text, nullable=True)
+    creator_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    # Token publico para o link de download do .ics (sem exigir login).
+    ics_token = Column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=True,
+        default=lambda: secrets.token_urlsafe(24),
+    )
+
+    creator = relationship("User")
+    team = relationship("Team")
+    participants = relationship(
+        "MeetingParticipant", back_populates="meeting", cascade="all, delete-orphan"
+    )
+
+
+class MeetingParticipant(Base):
+    __tablename__ = "meeting_participants"
+    __table_args__ = (UniqueConstraint("meeting_id", "user_id", name="uq_meeting_user"),)
+    id = Column(Integer, primary_key=True, index=True)
+    meeting_id = Column(Integer, ForeignKey("meetings.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    # Convidados externos nao precisam ter conta no sistema.
+    name = Column(String(100), nullable=True)
+    email = Column(String(255), nullable=True)
+
+    meeting = relationship("Meeting", back_populates="participants")
+    user = relationship("User")
+
+
+class Availability(Base):
+    """Janela de horarios em que o membro aceita reunioes, por dia da semana."""
+
+    __tablename__ = "availabilities"
+    __table_args__ = (UniqueConstraint("user_id", "weekday", name="uq_availability_user_day"),)
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    weekday = Column(Integer, nullable=False)  # 0=segunda ... 6=domingo
+    start_time = Column(String(5), nullable=False)
+    end_time = Column(String(5), nullable=False)
+    slot_minutes = Column(Integer, nullable=False, default=30)
+
+    user = relationship("User")
